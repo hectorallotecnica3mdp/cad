@@ -1,13 +1,44 @@
-// Service Worker: "primero la red, y si no hay conexión, el caché".
-// Así siempre ves la última versión publicada y, sin internet, la app sigue funcionando.
-// Si agregás archivos nuevos al proyecto, sumalos a PRECACHE y subí el número de CACHE.
-const CACHE = 'cad-elec-v2';
+// Service Worker del sitio (generado por scripts/precache.mjs: no editar a mano).
+// "Primero la red, y si no hay conexión, el caché": siempre se ve la última versión publicada y, sin internet, el sitio sigue funcionando.
+const CACHE = 'cad-sed-5';
 const PRECACHE = [
-  './', './index.html', './manifest.json', './css/style.css',
-  './js/app.js', './js/model.js', './js/geometry.js', './js/render.js', './js/plano.js',
-  './js/rules.js', './js/loads.js', './js/validator.js', './js/dxf.js', './js/print.js',
-  './js/sed.js', './js/muebles.js',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
+  "./",
+  "./cad/css/style.css",
+  "./cad/icons/icon-192.png",
+  "./cad/icons/icon-512.png",
+  "./cad/icons/icon-maskable-512.png",
+  "./cad/index.html",
+  "./cad/js/app.js",
+  "./cad/js/archivo.js",
+  "./cad/js/cinta.js",
+  "./cad/js/dxf.js",
+  "./cad/js/geometry.js",
+  "./cad/js/loads.js",
+  "./cad/js/materiales.js",
+  "./cad/js/model.js",
+  "./cad/js/muebles.js",
+  "./cad/js/plano.js",
+  "./cad/js/print.js",
+  "./cad/js/render.js",
+  "./cad/js/rules.js",
+  "./cad/js/sed.js",
+  "./cad/js/validator.js",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
+  "./index.html",
+  "./manifest.json",
+  "./sed/assets/breaker-2p.png",
+  "./sed/assets/differential.png",
+  "./sed/assets/medidor-monofasico.webp",
+  "./sed/index.html",
+  "./sed/src/import-cad.js",
+  "./sed/src/main.js",
+  "./sed/src/measurements.js",
+  "./sed/src/simulator.js",
+  "./sed/styles.css",
+  "./shell-lib.js",
+  "./shell.js"
 ];
 
 self.addEventListener('install', (e) => {
