@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1216">
+  <meta name="description" content="Mini-CAD para dibujar una vivienda y proyectar su instalación eléctrica domiciliaria (AEA 90364).">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CAD Eléctrico">
+  <title>CAD instalación eléctrica domiciliaria · AEA 90364</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="top">
+    <div id="qbar" role="toolbar" aria-label="Acceso rápido">
+      <button id="btnMenu" class="ib" aria-label="Menú" hidden>☰</button>
+      <button class="qb" data-acc="nuevo" data-icon="nuevo" title="Nuevo (Ctrl+N)" aria-label="Nuevo"></button>
+      <button class="qb" data-acc="abrir" data-icon="abrir" title="Abrir (Ctrl+O)" aria-label="Abrir"></button>
+      <button class="qb" data-acc="guardar" data-icon="guardar" title="Guardar (Ctrl+S)" aria-label="Guardar"></button>
+      <button class="qb" data-acc="guardarComo" data-icon="guardarComo" title="Guardar como… (Ctrl+Mayús+S)" aria-label="Guardar como"></button>
+      <button class="qb" data-acc="pdf" data-icon="imprimir" title="Imprimir / PDF" aria-label="Imprimir"></button>
+      <span class="qsep" aria-hidden="true"></span>
+      <button id="btnUndo" class="qb" data-icon="deshacer" aria-label="Deshacer" title="Deshacer (Ctrl+Z)"></button>
+      <button id="btnRedo" class="qb" data-icon="rehacer" aria-label="Rehacer" title="Rehacer (Ctrl+Y)"></button>
+      <input id="nombre" type="text" maxlength="60" placeholder="Nombre del proyecto" aria-label="Nombre del proyecto">
+    </div>
+    <nav id="menus" role="tablist" aria-label="Menús"></nav>
+    <div id="subbarra" role="toolbar" aria-label="Opciones del menú" hidden></div>
+  </header>
+
+  <main id="stage">
+    <canvas id="cv" role="img" aria-label="Plano de la instalación eléctrica" aria-describedby="hint"></canvas>
+    <div id="hint" aria-live="polite"></div>
+    <div id="zoomBtns">
+      <button id="zIn" class="ib" aria-label="Acercar">+</button>
+      <button id="zOut" class="ib" aria-label="Alejar">−</button>
+      <button id="zFit" class="ib" aria-label="Encuadrar">⤢</button>
+    </div>
+    <div id="toast" role="status"></div>
+  </main>
+
+  <section id="barraMuro" class="panel" hidden>
+    <div class="fila">
+      <label>Medida (cm)
+        <input id="largo" type="number" inputmode="decimal" min="1" step="1" placeholder="ej. 350">
+      </label>
+      <div class="flechas" aria-label="Dirección">
+        <button data-dir="l" class="ib">←</button><button data-dir="u" class="ib">↑</button>
+        <button data-dir="d" class="ib">↓</button><button data-dir="r" class="ib">→</button>
+      </div>
+    </div>
+    <div class="fila">
+      <button id="btnLargoOk" class="btn primario">Trazar muro</button>
+      <button id="btnOrto" class="btn tog on" aria-pressed="true">Orto</button>
+      <button id="btnTerminar" class="btn">Terminar</button>
+    </div>
+    <p class="ayuda">Tocá el plano para empezar y volvé a tocar para cerrar cada muro. O escribí la medida exacta y elegí la dirección.</p>
+  </section>
+
+  <section id="barraAb" class="panel" hidden>
+    <div class="fila">
+      <label id="lblTipoPuerta">Puerta <select id="tipoPuerta"><option value="comun">Común (abre)</option><option value="corrediza">Corrediza</option></select></label>
+      <label>Ancho (cm) <input id="anchoNuevo" type="number" inputmode="numeric" min="30" max="400" step="5" value="80"></label>
+      <span class="ayuda">Tocá un muro para colocar.</span>
+    </div>
+  </section>
+
+  <section id="barraMueble" class="panel" hidden>
+    <div class="fila">
+      <label>Mueble <select id="selMueble"></select></label>
+      <button id="btnCapas" class="btn">Panel de capas</button>
+    </div>
+    <p class="ayuda">Tocá el plano para colocar el mueble. Con «Elegir» podés arrastrarlo y girarlo.</p>
+  </section>
+
+  <section id="paleta" class="panel" hidden>
+    <div id="paletaBtns" class="fila scroll"></div>
+    <div class="fila">
+      <label>Circuito <select id="selCircuito"></select></label>
+      <button id="btnCircuitos" class="btn">Circuitos…</button>
+      <button id="btnTerminarCano" class="btn" hidden>Terminar caño</button>
+    </div>
+  </section>
+
+  <section id="props" class="panel" hidden></section>
+
+  <nav id="tools" aria-label="Herramientas">
+    <button data-tool="sel" class="tool on" aria-pressed="true"><span aria-hidden="true">👆</span>Elegir</button>
+    <button data-tool="muro" class="tool" aria-pressed="false"><span aria-hidden="true">🧱</span>Muro</button>
+    <button data-tool="puerta" class="tool" aria-pressed="false"><span aria-hidden="true">🚪</span>Puerta</button>
+    <button data-tool="ventana" class="tool" aria-pressed="false"><span aria-hidden="true">🪟</span>Ventana</button>
+    <button data-tool="elec" class="tool" aria-pressed="false"><span aria-hidden="true">💡</span>Eléctrico</button>
+    <button data-tool="mueble" class="tool" aria-pressed="false"><span aria-hidden="true">🛋️</span>Mueble</button>
+    <button data-tool="borrar" class="tool" aria-pressed="false"><span aria-hidden="true">🗑️</span>Borrar</button>
+    <button id="btnMaestro" class="tool"><span aria-hidden="true">👷</span>Maestro<b id="badge" hidden>0</b></button>
+  </nav>
+
+  <dialog id="dlgMenu"><div class="dlg">
+    <h2>Proyecto</h2>
+    <div class="lista">
+      <button class="btn" data-acc="cuadro">📊 Cuadro de cargas</button>
+      <button class="btn" data-acc="circuitos">🔌 Circuitos</button>
+      <button class="btn" data-acc="materiales">🧰 Materiales (caños, cables)</button>
+      <button class="btn" data-acc="ajustes">⚙️ Ajustes (protecciones, grilla)</button>
+      <button class="btn" data-acc="pdf">📄 Exportar PDF a escala</button>
+      <button class="btn" data-acc="sed">🔌 Ver en tablero (SED)</button>
+      <button class="btn" data-acc="dxf">📐 Exportar DXF (AutoCAD)</button>
+      <button class="btn" data-acc="guardar">💾 Guardar</button>
+      <button class="btn" data-acc="guardarComo">💾 Guardar como… (elegir extensión)</button>
+      <button class="btn" data-acc="abrir">📂 Abrir proyecto…</button>
+      <button class="btn" data-acc="ejemplo">🏠 Cargar proyecto de ejemplo</button>
+      <button class="btn" data-acc="nuevo">🆕 Proyecto nuevo (vacío)</button>
+      <button class="btn" data-acc="instalar" id="btnInstalar" hidden>📲 Instalar como app</button>
+      <button class="btn" data-acc="ayuda">❓ Ayuda y atajos</button>
+    </div>
+    <input id="fileImport" type="file" hidden>
+    <form method="dialog"><button class="btn cerrar">Cerrar</button></form>
+  </div></dialog>
+
+  <dialog id="dlgAmbiente"><div class="dlg">
+    <h2 id="ambTitulo">¿Qué pieza es?</h2>
+    <p id="ambMedidas" class="ayuda"></p>
+    <div id="ambTipos" class="grid3"></div>
+    <label>Nombre (opcional) <input id="ambNombre" type="text" maxlength="30" placeholder="ej. Dormitorio principal"></label>
+    <div class="fila">
+      <button id="ambOmitir" class="btn">Más tarde</button>
+      <button id="ambGuardar" class="btn primario">Guardar</button>
+    </div>
+  </div></dialog>
+
+  <dialog id="dlgGuardar"><div class="dlg">
+    <h2>Guardar como</h2>
+    <label>Nombre del archivo<input id="gNombre" type="text" maxlength="80" autocomplete="off"></label>
+    <label>Extensión<select id="gExt"></select></label>
+    <label id="lblExtOtra" hidden>Otra extensión<input id="gExtOtra" type="text" maxlength="8" placeholder="ej. proy" autocomplete="off"></label>
+    <label class="chk"><input id="gRecordar" type="checkbox" checked> Usar esta extensión siempre</label>
+    <p class="ayuda">El archivo es texto (JSON). Se puede abrir con «Abrir» sea cual sea la extensión.</p>
+    <form method="dialog" class="acciones"><button class="btn primario" id="btnGuardarOk" type="button">Guardar</button><button class="btn cerrar">Cancelar</button></form>
+  </div></dialog>
+
+  <dialog id="dlgMateriales" class="ancho"><div class="dlg">
+    <h2>Materiales (aproximado)</h2>
+    <div id="materialesHtml"></div>
+    <form method="dialog" class="acciones"><button class="btn" id="btnMatCsv" type="button">⬇ Descargar CSV</button><button class="btn cerrar">Cerrar</button></form>
+  </div></dialog>
+
+  <dialog id="dlgCuadro" class="ancho"><div class="dlg">
+    <h2>Cuadro de cargas</h2>
+    <div id="cuadroHtml" class="scrollx"></div>
+    <p class="ayuda">Podés cambiar la térmica, la sección y la fase de cada circuito, el interruptor general, el diferencial y los parámetros de cálculo. Lo elegido a mano se marca con * al imprimir. Valores por defecto según <code>js/rules.js</code> (AEA 90364-7-770/771): los marcados como aproximados deben verificarse con la norma vigente. Herramienta de aprendizaje.</p>
+    <form method="dialog"><button class="btn cerrar">Cerrar</button></form>
+  </div></dialog>
+
+  <dialog id="dlgMaestro" class="ancho"><div class="dlg">
+    <h2>👷 El maestro revisó tu proyecto</h2>
+    <div id="maestroHtml"></div>
+    <p class="aviso">Herramienta de aprendizaje: no reemplaza el proyecto, el cálculo ni la inspección de un instalador matriculado. Verificá siempre con la reglamentación AEA 90364 vigente.</p>
+    <form method="dialog"><button class="btn cerrar">Cerrar</button></form>
+  </div></dialog>
+
+  <dialog id="dlgCircuitos" class="ancho"><div class="dlg">
+    <h2>Circuitos</h2>
+    <div id="circuitosHtml"></div>
+    <div class="fila">
+      <button class="btn" data-nuevo="IUG">+ IUG</button>
+      <button class="btn" data-nuevo="TUG">+ TUG</button>
+      <button class="btn" data-nuevo="TUE">+ TUE</button>
+    </div>
+    <p class="ayuda">IUG: iluminación uso general · TUG: tomas uso general · TUE: tomas uso especial.</p>
+    <form method="dialog"><button class="btn cerrar">Cerrar</button></form>
+  </div></dialog>
+
+  <dialog id="dlgAjustes"><div class="dlg">
+    <h2>Ajustes de la instalación</h2>
+    <label class="chk"><input id="ajDif" type="checkbox"> Protección diferencial de 30 mA en el tablero</label>
+    <label class="chk"><input id="ajPat" type="checkbox"> Puesta a tierra (jabalina + conductor PE)</label>
+    <label>Paso de grilla / snap
+      <select id="ajPaso"><option value="5">5 cm</option><option value="10">10 cm</option><option value="25">25 cm</option><option value="50">50 cm</option></select>
+    </label>
+    <form method="dialog"><button class="btn primario">Listo</button></form>
+  </div></dialog>
+
+  <dialog id="dlgCapas"><div class="dlg">
+    <h2>Capas</h2>
+    <p class="ayuda">Mostrá u ocultá partes del plano. Los muebles solo son visuales: no afectan el cuadro de cargas ni el validador.</p>
+    <label class="chk"><input type="checkbox" data-capa="muros"> Muros y aberturas</label>
+    <label class="chk"><input type="checkbox" data-capa="electrico"> Puntos eléctricos y tableros</label>
+    <label class="chk"><input type="checkbox" data-capa="canos"> Caños y cableado</label>
+    <label class="chk"><input type="checkbox" data-capa="cotas"> Cotas</label>
+    <label class="chk"><input type="checkbox" data-capa="ambientes"> Rótulos de ambientes</label>
+    <label class="chk"><input type="checkbox" data-capa="muebles"> Muebles</label>
+    <form method="dialog"><button class="btn primario">Listo</button></form>
+  </div></dialog>
+
+  <dialog id="dlgPdf"><div class="dlg">
+    <h2>Exportar PDF a escala</h2>
+    <label>Escala <select id="pdfEscala"></select></label>
+    <p id="pdfAviso" class="ayuda"></p>
+    <p class="ayuda">Se abrirá el diálogo de impresión: elegí «Guardar como PDF», papel A4 y márgenes «Ninguno», escala 100 %.</p>
+    <div class="fila">
+      <button id="pdfCancelar" class="btn">Cancelar</button>
+      <button id="pdfOk" class="btn primario">Imprimir / PDF</button>
+    </div>
+  </div></dialog>
+
+  <dialog id="dlgAyuda" class="ancho"><div class="dlg">
+    <h2>Ayuda</h2>
+    <ul class="ayuda-lista">
+      <li><b>Muro:</b> tocá para empezar, tocá otra vez para fijar el fin (sigue encadenando). Escribí la medida exacta en cm y elegí la dirección con las flechas. «Terminar» o Esc corta la cadena.</li>
+      <li><b>Mover vista:</b> arrastrá con un dedo en «Elegir» o con dos dedos en cualquier herramienta; pellizcá para zoom. En PC: rueda para zoom, botón central / Espacio + arrastrar para desplazar.</li>
+      <li><b>Elegir:</b> tocá un muro, abertura o punto para editarlo. Arrastrá puntos y aberturas para moverlos, o los extremos de un muro seleccionado.</li>
+      <li><b>Mueble:</b> elegí el tipo en la barra y tocá el plano. Con «Elegir» podés arrastrarlo; con la tecla R lo girás 90°. El <b>Panel de capas</b> lo muestra u oculta.</li>
+      <li><b>Archivos:</b> <kbd>Ctrl+S</kbd> guarda, <kbd>Ctrl+Mayús+S</kbd> «Guardar como…» (elegís la extensión, por defecto <b>.hec</b>), <kbd>Ctrl+O</kbd> abre y <kbd>Ctrl+N</kbd> es proyecto nuevo.</li>
+      <li><b>Puertas:</b> con la herramienta Puerta elegí «Común» o «Corrediza»; también se cambia tocando una puerta ya colocada.</li>
+      <li><b>Caños:</b> tocá un caño y arrastrá el punto del medio para curvarlo («Enderezar caño» lo deshace). Si confirmás un dato sugerido, queda escrito en el plano.</li>
+      <li><b>Materiales:</b> Instalación ▸ Materiales calcula caños, cables y piezas con las distancias del plano (también sale en el PDF y en CSV).</li>
+      <li><b>Textos:</b> se leen siempre en horizontal; en Ver ▸ «Textos horizontales» se puede volver a que sigan la línea.</li>
+      <li><b>Ambientes:</b> al cerrar un recinto aparece «¿Qué pieza es?». Tocá un ambiente con «Elegir» para cambiarlo.</li>
+      <li><b>Atajos PC:</b> V elegir · M muro · P puerta · W ventana · E eléctrico · B borrar · Supr eliminar selección · Ctrl+Z / Ctrl+Y · + / − zoom · F encuadrar · Esc cancelar.</li>
+    </ul>
+    <p class="aviso">Herramienta de aprendizaje. No reemplaza el proyecto de un instalador matriculado.</p>
+    <form method="dialog"><button class="btn cerrar">Cerrar</button></form>
+  </div></dialog>
+
+  <div id="printArea" aria-hidden="true"></div>
+  <style id="pageStyle"></style>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
