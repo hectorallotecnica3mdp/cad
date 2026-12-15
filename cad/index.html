@@ -14,19 +14,15 @@
 </head>
 <body>
   <header id="top">
-    <div id="qbar" role="toolbar" aria-label="Acceso rápido">
+    <div id="fila">
       <button id="btnMenu" class="ib" aria-label="Menú" hidden>☰</button>
-      <button class="qb" data-acc="nuevo" data-icon="nuevo" title="Nuevo (Ctrl+N)" aria-label="Nuevo"></button>
-      <button class="qb" data-acc="abrir" data-icon="abrir" title="Abrir (Ctrl+O)" aria-label="Abrir"></button>
-      <button class="qb" data-acc="guardar" data-icon="guardar" title="Guardar (Ctrl+S)" aria-label="Guardar"></button>
-      <button class="qb" data-acc="guardarComo" data-icon="guardarComo" title="Guardar como… (Ctrl+Mayús+S)" aria-label="Guardar como"></button>
-      <button class="qb" data-acc="pdf" data-icon="imprimir" title="Imprimir / PDF" aria-label="Imprimir"></button>
-      <span class="qsep" aria-hidden="true"></span>
       <button id="btnUndo" class="qb" data-icon="deshacer" aria-label="Deshacer" title="Deshacer (Ctrl+Z)"></button>
       <button id="btnRedo" class="qb" data-icon="rehacer" aria-label="Rehacer" title="Rehacer (Ctrl+Y)"></button>
+      <button id="btnMaestro" class="qb" title="El maestro revisa tu proyecto" aria-label="Maestro"><span class="emo" aria-hidden="true">👷</span><b id="badge" hidden>0</b></button>
+      <span class="qsep" aria-hidden="true"></span>
+      <nav id="menus" role="tablist" aria-label="Menús"></nav>
       <input id="nombre" type="text" maxlength="60" placeholder="Nombre del proyecto" aria-label="Nombre del proyecto">
     </div>
-    <nav id="menus" role="tablist" aria-label="Menús"></nav>
     <div id="subbarra" role="toolbar" aria-label="Opciones del menú" hidden></div>
   </header>
 
@@ -86,16 +82,6 @@
 
   <section id="props" class="panel" hidden></section>
 
-  <nav id="tools" aria-label="Herramientas">
-    <button data-tool="sel" class="tool on" aria-pressed="true"><span aria-hidden="true">👆</span>Elegir</button>
-    <button data-tool="muro" class="tool" aria-pressed="false"><span aria-hidden="true">🧱</span>Muro</button>
-    <button data-tool="puerta" class="tool" aria-pressed="false"><span aria-hidden="true">🚪</span>Puerta</button>
-    <button data-tool="ventana" class="tool" aria-pressed="false"><span aria-hidden="true">🪟</span>Ventana</button>
-    <button data-tool="elec" class="tool" aria-pressed="false"><span aria-hidden="true">💡</span>Eléctrico</button>
-    <button data-tool="mueble" class="tool" aria-pressed="false"><span aria-hidden="true">🛋️</span>Mueble</button>
-    <button data-tool="borrar" class="tool" aria-pressed="false"><span aria-hidden="true">🗑️</span>Borrar</button>
-    <button id="btnMaestro" class="tool"><span aria-hidden="true">👷</span>Maestro<b id="badge" hidden>0</b></button>
-  </nav>
 
   <dialog id="dlgMenu"><div class="dlg">
     <h2>Proyecto</h2>

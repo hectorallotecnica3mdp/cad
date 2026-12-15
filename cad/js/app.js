@@ -359,9 +359,12 @@ function actualizarHint() {
 }
 let resizeT;
 function resizeSoon() { clearTimeout(resizeT); resizeT = setTimeout(resize, 30); }
+function elegirHerramienta(t) {
+  if (t === 'elec' && S.tool === 'elec') { S.paletaOculta = !S.paletaOculta; $('#paleta').hidden = S.paletaOculta; resizeSoon(); pedir(); return; }
+  setTool(t);
+}
 $$('.tool[data-tool]').forEach((b) => b.addEventListener('click', () => {
-  if (b.dataset.tool === 'elec' && S.tool === 'elec') { S.paletaOculta = !S.paletaOculta; $('#paleta').hidden = S.paletaOculta; resizeSoon(); pedir(); return; }
-  setTool(b.dataset.tool);
+  elegirHerramienta(b.dataset.tool);
 }));
 
 // Paleta eléctrica
@@ -1190,7 +1193,7 @@ const CAPAS_TODAS = ['muros', 'cotas', 'ambientes', 'electrico', 'canos', 'muebl
 cinta = montarCinta({
   ejecutar: ejecutarAccion,
   herramienta: () => S.tool,
-  setHerramienta: (h) => setTool(h),
+  setHerramienta: (h) => elegirHerramienta(h),
   capas: () => ({ ...Object.fromEntries(CAPAS_TODAS.map((c) => [c, true])), ...(P().capas || {}) }),
   setCapa: (id, v) => modelo.mutar((p) => { p.capas = { ...(p.capas || {}), [id]: v }; }),
   mostrarTodasLasCapas: () => modelo.mutar((p) => { p.capas = { ...(p.capas || {}), ...Object.fromEntries(CAPAS_TODAS.map((c) => [c, true])) }; }),

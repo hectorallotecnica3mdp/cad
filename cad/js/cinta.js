@@ -15,9 +15,9 @@ const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n]}</sv
 const CAPAS = [['muros', 'Muros'], ['cotas', 'Cotas'], ['ambientes', 'Ambientes'], ['electrico', 'Eléctrico'], ['canos', 'Caños'], ['muebles', 'Muebles']];
 
 const MENUS = [
-  { id: 'archivo', texto: 'Archivo', botones: [['nuevo', 'Nuevo', '📄'], ['abrir', 'Abrir', '📂'], ['guardar', 'Guardar', '💾'], ['guardarComo', 'Guardar como…', '📝'], ['pdf', 'Imprimir / PDF', '🖨️'], ['dxf', 'Exportar DXF', '📐'], ['ejemplo', 'Ejemplo', '🏠']] },
+  { id: 'archivo', texto: 'Archivo', botones: [['nuevo', 'Nuevo', 'svg:nuevo'], ['abrir', 'Abrir', 'svg:abrir'], ['guardar', 'Guardar', 'svg:guardar'], ['guardarComo', 'Guardar como…', 'svg:guardarComo'], ['pdf', 'Imprimir / PDF', 'svg:imprimir'], ['dxf', 'Exportar DXF', '📐'], ['ejemplo', 'Ejemplo', '🏠']] },
   { id: 'dibujo', texto: 'Dibujo', herramientas: [['sel', 'Elegir', '👆'], ['muro', 'Muro', '🧱'], ['puerta', 'Puerta', '🚪'], ['ventana', 'Ventana', '🪟'], ['elec', 'Eléctrico', '💡'], ['mueble', 'Mueble', '🛋️'], ['borrar', 'Borrar', '🗑️']] },
-  { id: 'instalacion', texto: 'Instalación', botones: [['circuitos', 'Circuitos', '🔌'], ['cuadro', 'Cuadro de cargas', '📊'], ['materiales', 'Materiales', '🧰'], ['maestro', 'Maestro', '👷'], ['sed', 'Ver en SED', '⚡']] },
+  { id: 'instalacion', texto: 'Instalación', botones: [['circuitos', 'Circuitos', '🔌'], ['cuadro', 'Cuadro de cargas', '📊'], ['materiales', 'Materiales', '🧰'], ['sed', 'Ver en SED', '⚡']] },
   { id: 'capas', texto: 'Capas', capas: true },
   { id: 'ver', texto: 'Ver', ver: true },
   { id: 'ayuda', texto: 'Ayuda', botones: [['ayuda', 'Ayuda y atajos', '❓'], ['ajustes', 'Ajustes', '⚙️'], ['instalar', 'Instalar app', '📲']] },
@@ -30,15 +30,15 @@ export function montarCinta(api) {
   const sub = document.getElementById('subbarra');
   let abierto = null;
   try { abierto = sessionStorage.getItem('cad.cinta'); } catch { /* sin almacenamiento */ }
-  if (abierto === null || !(abierto === '' || menusDeLaCinta.includes(abierto))) abierto = matchMedia('(min-width: 900px)').matches ? 'capas' : '';
+  if (abierto === null || !(abierto === '' || menusDeLaCinta.includes(abierto))) abierto = 'dibujo';
   if (abierto === '') abierto = null;
 
-  for (const b of document.querySelectorAll('#qbar [data-icon]')) b.innerHTML = svg(b.dataset.icon);
+  for (const b of document.querySelectorAll('#fila [data-icon]')) b.innerHTML = svg(b.dataset.icon);
 
   barraMenus.innerHTML = MENUS.map((m) => `<button role="tab" data-menu="${m.id}" aria-selected="false">${m.texto}</button>`).join('');
 
   const boton = (attr, texto, icono, pulsado) =>
-    `<button class="sb" ${attr}${pulsado === undefined ? '' : ` aria-pressed="${pulsado}"`}><span aria-hidden="true">${icono}</span>${texto}</button>`;
+    `<button class="sb" ${attr}${pulsado === undefined ? '' : ` aria-pressed="${pulsado}"`}><span aria-hidden="true">${icono.startsWith('svg:') ? svg(icono.slice(4)) : icono}</span>${texto}</button>`;
 
   function dibujarSub() {
     const m = MENUS.find((x) => x.id === abierto);
@@ -69,11 +69,6 @@ export function montarCinta(api) {
     try { sessionStorage.setItem('cad.cinta', abierto || ''); } catch { /* ignorar */ }
     actualizar();
     window.dispatchEvent(new Event('resize')); // el plano cambia de alto
-  });
-
-  document.getElementById('qbar').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-acc]');
-    if (b) api.ejecutar(b.dataset.acc);
   });
 
   sub.addEventListener('click', (e) => {
