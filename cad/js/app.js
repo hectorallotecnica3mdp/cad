@@ -689,7 +689,9 @@ function soltar(e) {
     if (hit && hit.tipo === 'abertura') { S.sel = { tipo: 'abertura', id: hit.id }; renderProps(); }
     else colocarAbertura(w, S.tool, Math.max(tol * 1.5, 40));
   } else if (S.tool === 'elec') {
-    if (hit && hit.tipo === 'punto') { S.sel = { tipo: 'punto', id: hit.id }; renderProps(); }
+    // Con una llave elegida, tocar otra llave agrega una más en ese punto (hasta 3); con la herramienta Seleccionar se elige la existente.
+    const hitLlave = hit && hit.tipo === 'punto' && ES_LLAVE.has(S.elecKind) && ES_LLAVE.has((P().puntos.find((x) => x.id === hit.id) || {}).tipo);
+    if (hit && hit.tipo === 'punto' && !hitLlave) { S.sel = { tipo: 'punto', id: hit.id }; renderProps(); }
     else colocarPunto(w, tol);
   } else if (S.tool === 'mueble') {
     if (hit && hit.tipo === 'mueble') { S.sel = { tipo: 'mueble', id: hit.id }; renderProps(); }
