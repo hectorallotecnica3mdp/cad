@@ -4,7 +4,7 @@
 // Formato de entrada (descriptor v1):
 //   { v: 1, nombre: "Casa", circuitos: [
 //       { id, nombre, tipo: "IUG"|"TUG"|"TUE", proteccion: 16,
-//         puntos: [{ id, tipo: "luz"|"interruptor"|"combinacion"|"toma1"|"toma2"|"aire"|"cocina", x, y, nombre? }] } ] }
+//         puntos: [{ id, tipo: "luz"|"aplique"|"interruptor"|"combinacion"|"toma1"|"toma2"|"aire"|"cocina", x, y, nombre?, num? }] } ] }
 // Descriptor v2 (opcional): { v: 2, sistema: "mono"|"tri", general: 40, diferencial: 63,
 //   circuitos: [{ ..., fase: "R"|"S"|"T" }] }. Con sistema "tri" se arma un tablero trifásico:
 //   alimentación 3F+N, medidor trifásico, interruptor principal, general y diferencial tetrapolares, y cada
@@ -50,6 +50,8 @@ export function readCadFromHash(hash) {
 }
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** El número chico del CAD (mismo en la llave y en la luz que enciende) se agrega al nombre. */
+const conNumero = (nombre, num) => (num ? `${nombre} ${num}` : nombre);
 
 // ---- Base trifásica (alimentación 3F+N → medidor → principal 4P → general 4P → diferencial 4P) ----
 const PHASE_IDS = ["R", "S", "T"];
@@ -109,20 +111,30 @@ export function createTriBase(descriptor = {}) {
 // Agrupa las llaves con la lámpara más cercana; las lámparas sin llave comparten
 // el mando del grupo más próximo y, si no hay llaves, quedan siempre conectadas.
 export function agruparIluminacion(puntos, avisos = []) {
-  const lamps = puntos.filter((p) => p.tipo === "luz");
+  const lamps = puntos.filter((p) => p.tipo === "luz" || p.tipo === "aplique");
   const switches = puntos.filter((p) => SWITCH_TYPES.has(p.tipo));
   if (!lamps.length) return switches.length ? [{ switches, lamps: [] }] : [];
   if (!switches.length) return [{ switches: [], lamps }];
 
   const byLamp = new Map();
   for (const sw of switches) {
-    const near = lamps.reduce((best, l) => (dist(sw, l) < dist(sw, best) ? l : best), lamps[0]);
-    if (!byLamp.has(near.id)) byLamp.set(near.id, { switches: [], lamps: [near] });
-    byLamp.get(near.id).switches.push(sw);
+    // Si el CAD indica qué luces comanda la llave (las de su habitación o con su mismo número), se usan esas;
+    // si no (descriptores anteriores), se busca la lámpara más cercana.
+    const indicadas = Array.isArray(sw.comanda) ? lamps.filter((l) => sw.comanda.includes(l.id)) : [];
+    if (Array.isArray(sw.comanda) && !indicadas.length) {
+      avisos.push("Una llave no comanda ninguna luz (no hay un centro o aplique de su circuito en su habitación): no se simuló.");
+      continue;
+    }
+    const targets = indicadas.length ? indicadas : [lamps.reduce((best, l) => (dist(sw, l) < dist(sw, best) ? l : best), lamps[0])];
+    const key = targets[0].id;
+    if (!byLamp.has(key)) byLamp.set(key, { switches: [], lamps: [...targets] });
+    byLamp.get(key).switches.push(sw);
   }
   const groups = [...byLamp.values()];
+  if (!groups.length) return [{ switches: [], lamps }];
+  const asignadas = new Set(groups.flatMap((g) => g.lamps.map((l) => l.id)));
   for (const lamp of lamps) {
-    if (byLamp.has(lamp.id)) continue;
+    if (asignadas.has(lamp.id)) continue;
     const target = groups.reduce((best, g) => (dist(lamp, g.lamps[0]) < dist(lamp, best.lamps[0]) ? g : best), groups[0]);
     target.lamps.push(lamp);
   }
@@ -214,13 +226,13 @@ export function buildStateFromCad(descriptor) {
           const isCombo = m >= 2;
           const id = `sw-${c.id}-${gi}-${j}`;
           if (!isCombo) {
-            devices.push({ id, type: "simple", name: "Llave simple", x: sx, y: ys, closed: false, circuitId: c.id });
+            devices.push({ id, type: "simple", name: conNumero("Llave simple", sw.num), x: sx, y: ys, closed: false, circuitId: c.id });
           } else if (j === 0) {
-            devices.push({ id, type: "combination", name: "Combinación A", x: sx, y: ys, position: false, circuitId: c.id });
+            devices.push({ id, type: "combination", name: conNumero("Combinación A", sw.num), x: sx, y: ys, position: false, circuitId: c.id });
           } else if (j === m - 1) {
-            devices.push({ id, type: "combination", name: "Combinación B", x: sx, y: ys, position: false, flipped: true, circuitId: c.id });
+            devices.push({ id, type: "combination", name: conNumero("Combinación B", sw.num), x: sx, y: ys, position: false, flipped: true, circuitId: c.id });
           } else {
-            devices.push({ id, type: "cross", name: "Llave de cruz", x: sx, y: ys, position: false, circuitId: c.id });
+            devices.push({ id, type: "cross", name: conNumero("Llave de cruz", sw.num), x: sx, y: ys, position: false, circuitId: c.id });
           }
           chain.push({ id, x: sx });
         });
@@ -228,7 +240,7 @@ export function buildStateFromCad(descriptor) {
         const lampList = g.lamps.map((l, li) => {
           const lx = lampX0 + li * 130;
           const id = `lamp-${c.id}-${gi}-${li}`;
-          devices.push({ id, type: "lamp", name: l.nombre || "Luz", x: lx, y: yl, powerW: loadDefaults.lamp.powerW, circuitId: c.id });
+          devices.push({ id, type: "lamp", name: conNumero(l.nombre || (l.tipo === "aplique" ? "Aplique" : "Luz"), l.num), x: lx, y: yl, powerW: loadDefaults.lamp.powerW, circuitId: c.id });
           circuit.lampIds.push(id);
           return { id, x: lx };
         });
@@ -271,7 +283,7 @@ export function buildStateFromCad(descriptor) {
       height = 260;
     } else {
       const perRow = 12;
-      const items = pts.filter((p) => !SWITCH_TYPES.has(p.tipo) && p.tipo !== "luz");
+      const items = pts.filter((p) => !SWITCH_TYPES.has(p.tipo) && p.tipo !== "luz" && p.tipo !== "aplique");
       const slot = c.tipo === "TUE" ? 330 : 140;
       const rows = Math.max(1, Math.ceil(items.length / (c.tipo === "TUE" ? 4 : perRow)));
       const perThis = Math.ceil(items.length / rows) || 1;

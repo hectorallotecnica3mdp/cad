@@ -1,12 +1,11 @@
 // Aplicación: interacción, herramientas, diálogos y exportaciones.
 import { Modelo, proyectoEjemplo, nuevoProyecto, uid } from './model.js';
 import { dist, wallLength, nearestWall, projectOnSegment, bbox, TOL } from './geometry.js';
-import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito, cableadoAlimentacion, puntoMedioCano } from './plano.js';
+import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito, cableadoAlimentacion, puntoMedioCano, numerosDePuntos } from './plano.js';
 import { CATALOGO_MUEBLES, mueblePorId } from './muebles.js';
 import { dibujar, elementoEn, aMundo } from './render.js';
 import {
-  TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, PARAMETROS_DEFECTO, parametros, TIPOS_CANO, CATALOGO_CANOS, TIPOS_CABLES, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS,
-} from './rules.js';
+  TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, PARAMETROS_DEFECTO, parametros, TIPOS_CANO, CATALOGO_CANOS, TIPOS_CABLES, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS, ES_LUZ, ES_LLAVE } from './rules.js';
 import { cuadroDeCargas } from './loads.js';
 import { revisarProyecto } from './validator.js';
 import { generarDXF } from './dxf.js';
@@ -752,6 +751,7 @@ function renderProps() {
     const opts = circuitosDe(t.circuito).map((c) => `<option value="${c.id}"${c.id === q.circuito ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('');
     html = `<div class="fila"><strong>${t.nombre}</strong>
       <label>Circuito<select id="pCirc">${opts}${q.circuito && opts.includes(`value="${q.circuito}"`) ? '' : '<option value="" selected>(sin circuito)</option>'}</select></label>
+      ${(ES_LUZ.has(q.tipo) || ES_LLAVE.has(q.tipo)) ? `<label>N.º<input id="pNum" type="text" maxlength="3" autocomplete="off" style="max-width:84px" placeholder="${esc(numerosDePuntos(p, modelo.derivados).get(q.id) || 'auto')}" value="${esc(q.num || '')}"></label>` : ''}
       ${t.circuito === 'TUE' ? `<label>Potencia (VA)<input id="pVA" type="number" inputmode="numeric" step="100" value="${q.va ?? t.va}"></label>` : ''}
       <button class="btn" data-p="rotar">Girar 90°</button>
       <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
@@ -846,6 +846,11 @@ props.addEventListener('change', (e) => {
     });
   } else if (id === 'pCirc') {
     modelo.mutar((p) => { p.puntos.find((x) => x.id === s.id).circuito = e.target.value || null; });
+  } else if (id === 'pNum') {
+    // Mismo número = la llave enciende esa luz. Vacío = número automático.
+    const v = e.target.value.trim().slice(0, 3);
+    modelo.mutar((p) => { const q = p.puntos.find((x) => x.id === s.id); if (v) q.num = v; else delete q.num; });
+    renderProps();
   } else if (id === 'pVA') {
     modelo.mutar((p) => { p.puntos.find((x) => x.id === s.id).va = Math.max(0, parseFloat(e.target.value) || 0); });
   }
@@ -1198,6 +1203,8 @@ cinta = montarCinta({
   setCapa: (id, v) => modelo.mutar((p) => { p.capas = { ...(p.capas || {}), [id]: v }; }),
   mostrarTodasLasCapas: () => modelo.mutar((p) => { p.capas = { ...(p.capas || {}), ...Object.fromEntries(CAPAS_TODAS.map((c) => [c, true])) }; }),
   zoom: (k) => $(k === 'in' ? '#zIn' : k === 'out' ? '#zOut' : '#zFit').click(),
+  numeros: () => P().ajustes?.numeros !== false,
+  setNumeros: (v) => modelo.mutar((p) => { p.ajustes = { ...(p.ajustes || {}), numeros: v }; }),
   textoRecto: () => P().ajustes?.textoRecto !== false,
   setTextoRecto: (v) => modelo.mutar((p) => { p.ajustes = { ...(p.ajustes || {}), textoRecto: v }; }),
 });

@@ -1,6 +1,8 @@
 // Geometría de dibujo compartida por el lienzo, el DXF y la impresión.
 // Todo en centímetros, sistema de pantalla (y hacia abajo).
-import { wallLength, pointInPolygon, projectOnSegment } from './geometry.js';
+import { wallLength } from './geometry.js';
+import { ambienteDe, lucesDeLlave, analizarIluminacion } from './iluminacion.js';
+export { ambienteDe, lucesDeLlave, analizarIluminacion };
 import { CABLEADO_DEFECTO } from './rules.js';
 import { SECCIONES } from './rules.js';
 import { cuadroDeCargas } from './loads.js';
@@ -231,46 +233,6 @@ export function cableadoCircuito(c) {
   return { cables: (c.cables || '').trim() || d.cables, cano: (c.cano || '').trim() || d.cano };
 }
 
-const ESPESOR_LLAVE = 45; // una llave sobre el muro o en el vano de la puerta sigue siendo de la habitación que está al lado
-
-/** Ambiente al que pertenece un punto: el que lo contiene o, si está sobre el muro, el más cercano (hasta 45 cm). */
-export function ambienteDe(punto, derivados, tol = ESPESOR_LLAVE) {
-  if (!derivados || !derivados.length) return null;
-  const dentro = derivados.find((a) => a.poly && pointInPolygon(punto, a.poly));
-  if (dentro) return dentro;
-  let mejor = null;
-  for (const a of derivados) {
-    if (!a.poly || a.poly.length < 2) continue;
-    for (let i = 0; i < a.poly.length; i++) {
-      const d = projectOnSegment(punto, a.poly[i], a.poly[(i + 1) % a.poly.length]).d;
-      if (d <= tol && (!mejor || d < mejor.d)) mejor = { a, d };
-    }
-  }
-  return mejor ? mejor.a : null;
-}
-
-/**
- * Centro (luz) que comanda una llave: el de SU habitación. Si hay varios en la habitación, el más cercano.
- * Devuelve { z, ambiente }: z es null si la habitación no tiene centro de este circuito.
- * Sin datos de ambientes (o si la llave no está en ninguno) se usa el criterio anterior: el centro más cercano.
- */
-export function lucesDeLlave(llave, centros, derivados) {
-  const man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-  const ambiente = ambienteDe(llave, derivados);
-  if (!ambiente) {
-    const z = centros.reduce((m, c) => (!m || man(llave, c) < man(llave, m) ? c : m), null);
-    return z ? [z] : [];
-  }
-  return centros.filter((z) => pointInPolygon(z, ambiente.poly));
-}
-
-export function centroDeLlave(llave, centros, derivados) {
-  const man = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-  const masCercano = (lista) => lista.reduce((m, z) => (!m || man(llave, z) < man(llave, m) ? z : m), null);
-  const ambiente = ambienteDe(llave, derivados);
-  if (!ambiente) return { z: masCercano(centros), ambiente: null };
-  return { z: masCercano(centros.filter((z) => pointInPolygon(z, ambiente.poly))), ambiente };
-}
 
 /**
  * Punto medio de un caño (para curvarlo arrastrándolo): el punto intermedio ya definido o, si no hay, el medio del recorrido.
@@ -290,6 +252,19 @@ export function puntoMedioCano(p, derivados, id) {
   }
   return null;
 }
+
+/**
+ * Números chicos que identifican qué llave enciende qué luz: Map(id del punto → texto). La llave y las luces que enciende
+ * llevan el mismo número. Solo incluye los puntos que tienen número.
+ */
+export function numerosDePuntos(p, derivados = []) {
+  const a = analizarIluminacion(p, derivados), m = new Map();
+  for (const [id, x] of a.llaves) if (x.num) m.set(id, x.num);
+  for (const [id, x] of a.luces) if (x.num) m.set(id, x.num);
+  return m;
+}
+/** Dónde va el número chico respecto del símbolo (cm): las llaves lo llevan abajo a la izquierda y las luces arriba a la derecha. */
+export const posicionNumero = (tipo) => (tipo === 'interruptor' || tipo === 'combinacion' ? { dx: -15, dy: 15 } : { dx: 15, dy: -15 });
 
 /** Cuánto hay que correr un texto horizontal para que no pise la línea a la que acompaña (up = perpendicular unitaria). */
 export function corrimientoTexto(up, anchoTexto, altoTexto) {
@@ -370,6 +345,7 @@ export function canos(p, derivados = []) {
     } else {
       const esLlave = (q) => q.tipo === 'interruptor' || q.tipo === 'combinacion';
       const centros = pts.filter((q) => !esLlave(q)), llaves = pts.filter(esLlave);
+      const analisis = analizarIluminacion(p, derivados);
       const porCentros = c.tipo === 'IUG' && centros.length > 0;
       const nodos = (porCentros ? centros : pts).map((q) => ({ x: q.x, y: q.y, id: q.id }));
       const raiz = raiz0 ? { x: raiz0.x, y: raiz0.y } : nodos.shift();
@@ -387,7 +363,8 @@ export function canos(p, derivados = []) {
       if (porCentros) {
         for (const l of llaves) {
           // La llave va al centro de su habitación (no al más cercano), sin necesidad de un caño dibujado a mano.
-          const { z } = centroDeLlave(l, centros, derivados);
+          const ids = (analisis.llaves.get(l.id) || { luces: [] }).luces;
+          const z = centros.filter((c) => ids.includes(c.id)).reduce((m, c) => (!m || man(l, c) < man(l, m) ? c : m), null);
           if (!z) continue;
           const b = { z, m: man(l, z) };
           const esquina = idx % 2 ? { x: b.z.x + off * 2, y: l.y } : { x: l.x, y: b.z.y + off * 2 };
@@ -538,6 +515,9 @@ function simboloBase(tipo) {
   switch (tipo) {
     case 'luz':
       return [{ t: 'circle', x: 0, y: 0, r: 10 }, { t: 'line', x1: -7, y1: -7, x2: 7, y2: 7 }, { t: 'line', x1: -7, y1: 7, x2: 7, y2: -7 }];
+    case 'aplique':
+      // aplique de pared: lámpara con la pared marcada debajo
+      return [{ t: 'circle', x: 0, y: -2, r: 8 }, { t: 'line', x1: -13, y1: 9, x2: 13, y2: 9 }, { t: 'line', x1: 0, y1: -10, x2: 0, y2: 6 }, { t: 'line', x1: -8, y1: -2, x2: 8, y2: -2 }];
     case 'interruptor':
       return [{ t: 'circle', x: 0, y: 0, r: 5 }, { t: 'line', x1: 4, y1: -4, x2: 15, y2: -15 }, { t: 'line', x1: 15, y1: -15, x2: 20, y2: -12 }];
     case 'combinacion':

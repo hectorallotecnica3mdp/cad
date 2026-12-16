@@ -105,6 +105,7 @@ export const DIFERENCIAL_SENSIBILIDAD_MA = 30; // 770.14.2.3 [fuente 2]
 // tipo de circuito admitido, si cuenta como boca, módulos de toma (cocina).
 export const TIPOS_PUNTO = {
   luz: { nombre: 'Boca de luz', corto: 'Luz', circuito: 'IUG', boca: true, modulos: 0, va: 60 },
+  aplique: { nombre: 'Aplique de pared', corto: 'Aplique', circuito: 'IUG', boca: true, modulos: 0, va: 60 },
   interruptor: { nombre: 'Interruptor', corto: 'Int.', circuito: 'IUG', boca: false, modulos: 0, va: 0 },
   combinacion: { nombre: 'Llave de combinación', corto: 'Comb.', circuito: 'IUG', boca: false, modulos: 0, va: 0 },
   toma1: { nombre: 'Tomacorriente simple', corto: 'Toma', circuito: 'TUG', boca: true, modulos: 1, va: 0 },
@@ -112,6 +113,10 @@ export const TIPOS_PUNTO = {
   aire: { nombre: 'Aire acondicionado', corto: 'A/A', circuito: 'TUE', boca: true, modulos: 0, va: 2500 }, // [aproximado]
   cocina: { nombre: 'Cocina / horno', corto: 'Cocina', circuito: 'TUE', boca: true, modulos: 0, va: 3500 }, // [aproximado]
 };
+
+/** Luces (centros y apliques) y llaves que las comandan. */
+export const ES_LUZ = new Set(['luz', 'aplique']);
+export const ES_LLAVE = new Set(['interruptor', 'combinacion']);
 
 // ---- Tipos de ambiente ---------------------------------------------------
 export const TIPOS_AMBIENTE = [

@@ -10,7 +10,7 @@ export function nuevoProyecto(nombre = 'Proyecto nuevo') {
     nombre,
     escala: 50,
     paso: 10,
-    ajustes: { diferencial: false, pat: false, textoRecto: true },
+    ajustes: { diferencial: false, pat: false, textoRecto: true, numeros: true },
     config: {},
     muros: [],
     aberturas: [],

@@ -1,5 +1,5 @@
 // Exportación a PDF a escala: genera páginas A4 (SVG en mm) para imprimir / "Guardar como PDF".
-import { arcoSVG, canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR } from './plano.js';
+import { arcoSVG, canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero } from './plano.js';
 import { primitivasMuebleMundo } from './muebles.js';
 import { bbox } from './geometry.js';
 import { nombreAmbiente, gradoPorSuperficie, PROTECCIONES, SECCIONES, DIFERENCIALES } from './rules.js';
@@ -141,6 +141,15 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
     out.push(`<g transform="translate(${cx} ${cy})" stroke="#000" stroke-width="0.25" fill="none">${g.join('')}</g>`);
     const c = p.circuitos.find((r) => r.id === q.circuito);
     if (c) out.push(`<text x="${cx}" y="${n2(cy + 17 * k + 1.2)}" font-size="1.6" text-anchor="middle" fill="#000">${esc(c.nombre)}</text>`);
+  }
+  if (cap.electrico !== false && p.ajustes?.numeros !== false) {
+    const nums = numerosDePuntos(p, derivados);
+    for (const q of p.puntos) {
+      const n = nums.get(q.id);
+      if (!n) continue;
+      const o = posicionNumero(q.tipo), bx = X(q.x + o.dx), by = Y(q.y + o.dy), r = n2(2.1 + 0.9 * (n.length - 1));
+      out.push(`<circle cx="${bx}" cy="${by}" r="${r}" fill="#fff" stroke="#000" stroke-width="0.25"/><text x="${bx}" y="${n2(by + 0.1)}" font-size="2.6" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#000">${esc(n)}</text>`);
+    }
   }
   if (cap.ambientes !== false) for (const a of derivados) {
     const nombre = a.nombre || nombreAmbiente(a.tipo);

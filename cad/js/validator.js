@@ -5,7 +5,7 @@ import {
   TIPOS_PUNTO, TIPOS_CIRCUITO, DIFERENCIAL_SENSIBILIDAD_MA,
 } from './rules.js';
 import { cuadroDeCargas } from './loads.js';
-import { verificarCanos, ambienteDe } from './plano.js';
+import { verificarCanos, ambienteDe, analizarIluminacion } from './plano.js';
 
 const fmt = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
 
@@ -15,7 +15,7 @@ export function contarPuntosEnAmbiente(p, amb) {
   for (const q of dentro) {
     const t = TIPOS_PUNTO[q.tipo];
     if (!t) continue;
-    if (q.tipo === 'luz') { iug++; luces++; }
+    if (q.tipo === 'luz' || q.tipo === 'aplique') { iug++; luces++; }
     if (q.tipo === 'interruptor' || q.tipo === 'combinacion') interruptores++;
     if (t.circuito === 'TUG') { tug++; modulos += t.modulos; }
     if (t.circuito === 'TUE') tue++;
@@ -70,12 +70,14 @@ export function revisarProyecto(p, derivados) {
 
   // --- Circuitos mínimos (Tabla 770.7.II) ---
   // Cada llave comanda el centro de luz de su habitación.
+  const ilum = analizarIluminacion(p, derivados);
   for (const l of p.puntos) {
     if ((l.tipo !== 'interruptor' && l.tipo !== 'combinacion') || !l.circuito) continue;
+    const info = ilum.llaves.get(l.id);
+    if (info && info.luces.length) continue;
     const sala = ambienteDe(l, derivados);
-    if (!sala) continue;
-    const hayCentro = p.puntos.some((z) => z.tipo === 'luz' && z.circuito === l.circuito && pointInPolygon(z, sala.poly));
-    if (!hayCentro) aviso(`La llave en ${sala.nombre || nombreAmbiente(sala.tipo)} no comanda ninguna luz: no hay un centro de su circuito en esa habitación.`, 'Buena práctica', { tipo: 'punto', id: l.id });
+    const donde = sala ? `en ${sala.nombre || nombreAmbiente(sala.tipo)} ` : '';
+    aviso(`La llave ${info ? `n.º ${info.num} ` : ''}${donde}no comanda ninguna luz: no hay un centro o aplique de su circuito en esa habitación (o con su mismo número).`, 'Buena práctica', { tipo: 'punto', id: l.id });
   }
   const cuadro = cuadroDeCargas(p);
   const activos = cuadro.filas.filter((f) => f.bocas > 0);

@@ -1,5 +1,5 @@
 // Dibujo en Canvas 2D y pruebas de impacto (hit-testing).
-import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, intervaloAbertura, puntoMedioCano } from './plano.js';
+import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, intervaloAbertura, puntoMedioCano, numerosDePuntos, posicionNumero } from './plano.js';
 import { primitivasMueble } from './muebles.js';
 import { projectOnSegment, pointInPolygon } from './geometry.js';
 import { nombreAmbiente } from './rules.js';
@@ -240,6 +240,22 @@ export function dibujar(ctx, W, H, e) {
         ctx.font = `${11 / v.z}px system-ui, sans-serif`;
       }
     }
+  }
+
+  // Números chicos: la llave y las luces que enciende llevan el mismo
+  if (cap.electrico !== false && p.ajustes?.numeros !== false) {
+    const nums = numerosDePuntos(p, derivados);
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.setLineDash([]);
+    for (const q of p.puntos) {
+      const n = nums.get(q.id);
+      if (!n) continue;
+      const c = p.circuitos.find((k) => k.id === q.circuito);
+      const o = posicionNumero(q.tipo), bx = q.x + o.dx * esc, by = q.y + o.dy * esc, r = 6.5 * esc + (n.length > 1 ? 2.5 * esc * (n.length - 1) : 0);
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2);
+      ctx.fillStyle = c ? c.color : '#ff3d3d'; ctx.fill(); ctx.lineWidth = 1.2 / v.z; ctx.strokeStyle = '#0d1117'; ctx.stroke();
+      ctx.fillStyle = '#0d1117'; ctx.font = `700 ${8.5 * esc}px system-ui, sans-serif`; ctx.fillText(n, bx, by + 0.5 * esc);
+    }
+    ctx.restore();
   }
 
   // Rótulos de ambientes

@@ -52,7 +52,7 @@ export function montarCinta(api) {
         + boton('data-capas-todas="1"', 'Mostrar todo', '🗂️');
     } else if (m.ver) {
       html = boton('data-zoom="in"', 'Acercar', '➕') + boton('data-zoom="out"', 'Alejar', '➖') + boton('data-zoom="fit"', 'Encuadrar', '⤢')
-        + boton('data-textos="1"', 'Textos horizontales', 'Aa', api.textoRecto());
+        + boton('data-textos="1"', 'Textos horizontales', 'Aa', api.textoRecto()) + boton('data-numeros="1"', 'Números llave/luz', '①', api.numeros());
     }
     sub.innerHTML = html; sub.hidden = false;
   }
@@ -80,6 +80,7 @@ export function montarCinta(api) {
     else if (b.dataset.capasTodas) api.mostrarTodasLasCapas();
     else if (b.dataset.zoom) api.zoom(b.dataset.zoom);
     else if (b.dataset.textos) api.setTextoRecto(!api.textoRecto());
+    else if (b.dataset.numeros) api.setNumeros(!api.numeros());
   });
 
   actualizar();

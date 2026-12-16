@@ -1,11 +1,12 @@
 // Puente CAD -> SED (simulador de tablero). Lógica pura.
 import { cuadroDeCargas } from './loads.js';
-import { lucesDeLlave } from './plano.js';
+import { analizarIluminacion } from './plano.js';
 
 export const URL_SED = 'https://tecnica3mardel.github.io/SED/';
-const TIPOS_SED = ['luz', 'interruptor', 'combinacion', 'toma1', 'toma2', 'aire', 'cocina'];
+const TIPOS_SED = ['luz', 'aplique', 'interruptor', 'combinacion', 'toma1', 'toma2', 'aire', 'cocina'];
 
 export function descriptorSED(p, derivados = []) {
+  const ilum = analizarIluminacion(p, derivados);
   const cuadro = cuadroDeCargas(p);
   const filas = cuadro.filas;
   const circuitos = [];
@@ -16,10 +17,10 @@ export function descriptorSED(p, derivados = []) {
         id: q.id, tipo: q.tipo, x: Math.round(q.x), y: Math.round(q.y),
         ...(q.nombre ? { nombre: q.nombre } : {}), ...(q.va ? { va: q.va } : {}),
       }));
-    // Cada llave comanda las luces (centros) de SU habitación; SED lo usa en lugar de buscar la luz más cercana.
-    const luces = puntos.filter((q) => q.tipo === 'luz');
+    // Cada llave comanda las luces (centros y apliques) de SU habitación o con su mismo número; SED lo usa en lugar de buscar la más cercana.
     for (const q of puntos) {
-      if (q.tipo === 'interruptor' || q.tipo === 'combinacion') q.comanda = lucesDeLlave(q, luces, derivados).map((z) => z.id);
+      const llave = ilum.llaves.get(q.id), luz = ilum.luces.get(q.id);
+      if (llave) { q.comanda = llave.luces; q.num = llave.num; } else if (luz && luz.num) q.num = luz.num;
     }
     if (!puntos.length) continue;
     const fila = filas.find((f) => f.id === c.id);
