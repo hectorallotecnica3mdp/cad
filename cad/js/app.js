@@ -237,12 +237,19 @@ function colocarPunto(q, tolCm) {
   const tc = TIPOS_PUNTO[tipo].circuito;
   const pos = ubicarPunto(q, tipo, tolCm);
   let nuevoId = null;
-  let rotInicial = 0;
   if (ES_LLAVE.has(tipo)) {
-    const cerca = P().puntos.filter((x) => ES_LLAVE.has(x.tipo) && Math.hypot(x.x - pos.x, x.y - pos.y) < 12);
-    if (cerca.length >= 3) { toast('Ya hay 3 llaves en ese punto'); return; }
-    // Las llaves que comparten punto se abren en abanico (0°, 45°, 315°) para no superponerse.
-    rotInicial = [0, 45, 315][cerca.length];
+    // Llaves juntas: quedan una al lado de la otra sobre el muro (como un frente de 2 o 3 módulos), a 13 cm entre centros.
+    const cerca = P().puntos.filter((x) => ES_LLAVE.has(x.tipo) && Math.hypot(x.x - pos.x, x.y - pos.y) < 45);
+    if (cerca.length >= 3) { toast('Ya hay 3 llaves juntas en ese punto'); return; }
+    if (cerca.length) {
+      const h = nearestWall(pos, P().muros, 80);
+      if (h) {
+        const { u } = dirMuro(h.wall);
+        const ref = cerca.reduce((m, x) => ((x.x - pos.x) * u.x + (x.y - pos.y) * u.y > (m.x - pos.x) * u.x + (m.y - pos.y) * u.y ? x : m), cerca[0]);
+        pos.x = r2(ref.x + u.x * 13); pos.y = r2(ref.y + u.y * 13);
+      }
+      toast(`Llave ${cerca.length + 1} de 3 juntas: queda al lado de la anterior`);
+    }
   }
   modelo.mutar((p) => {
     let cid = S.circSel[tc];
@@ -251,7 +258,6 @@ function colocarPunto(q, tolCm) {
       cid = (p.circuitos.find((c) => c.tipo === tc) || crearCircuito(p, tc)).id;
     }
     const pt = { id: uid(p, 'p'), tipo, x: pos.x, y: pos.y, circuito: cid };
-    if (rotInicial) pt.rot = rotInicial;
     if (TIPOS_PUNTO[tipo].va && tc === 'TUE') pt.va = TIPOS_PUNTO[tipo].va;
     p.puntos.push(pt);
     nuevoId = pt.id;

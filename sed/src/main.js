@@ -1236,6 +1236,7 @@ function applyZoom(scale, keepCenter = false) {
     (elements.viewport.scrollTop + elements.viewport.clientHeight / 2) /
     previousScale;
   zoomScale = Math.min(1.75, Math.max(0.15, scale));
+  elements.svg.style.marginLeft = "0px";
   elements.svg.style.width = `${schematicDimensions.width * zoomScale}px`;
   elements.svg.style.height = `${schematicDimensions.height * zoomScale}px`;
   elements.zoomLabel.textContent = `${Math.round(zoomScale * 100)}%`;
@@ -1255,12 +1256,33 @@ function applyZoom(scale, keepCenter = false) {
   }
 }
 
+function contentBounds() {
+  // Zona realmente usada (dispositivos y tableros) para que "Ver todo" no deje espacio vacío.
+  let x1 = Infinity, y1 = Infinity, x2 = 0, y2 = 0;
+  state.devices.forEach((d) => {
+    if (typeof d.x !== "number") return;
+    x1 = Math.min(x1, d.x); y1 = Math.min(y1, d.y);
+    x2 = Math.max(x2, d.x + 230); y2 = Math.max(y2, d.y + 260);
+  });
+  if (!isFinite(x1)) return { x: 0, y: 0, w: schematicDimensions.width, h: schematicDimensions.height };
+  const pad = 40;
+  x1 = Math.max(0, x1 - pad); y1 = Math.max(0, y1 - pad);
+  return { x: x1, y: y1, w: Math.min(schematicDimensions.width, x2 + pad) - x1, h: Math.min(schematicDimensions.height, y2 + pad) - y1 };
+}
+
 function fitZoomToViewport() {
-  const widthScale =
-    elements.viewport.clientWidth / schematicDimensions.width;
-  const heightScale =
-    elements.viewport.clientHeight / schematicDimensions.height;
+  const b = contentBounds();
+  const widthScale = elements.viewport.clientWidth / b.w;
+  const heightScale = elements.viewport.clientHeight / b.h;
   applyZoom(Math.min(widthScale, heightScale, 1));
+  const libre = elements.viewport.clientWidth - b.w * zoomScale;
+  if (libre > 0) {
+    elements.svg.style.marginLeft = `${Math.max(0, libre / 2 - b.x * zoomScale)}px`;
+    elements.viewport.scrollLeft = 0;
+  } else {
+    elements.viewport.scrollLeft = Math.max(0, b.x * zoomScale);
+  }
+  elements.viewport.scrollTop = Math.max(0, b.y * zoomScale);
 }
 
 function render() {
@@ -1772,6 +1794,81 @@ window.addEventListener("resize", () => {
 new ResizeObserver(() => {
   if (fitZoomEnabled) fitZoomToViewport();
 }).observe(elements.viewport);
+
+
+// ---- Cinta de componentes (menús colgantes, como en el CAD) ----
+(() => {
+  const lib = document.querySelector(".library");
+  if (!lib) return;
+  const sec = (id) => document.querySelector(`[aria-labelledby="${id}"]`);
+  const grupos = [
+    ["mando", "Mando e iluminación", [sec("control-group-title")]],
+    ["cargas", "Otras cargas", [sec("load-group-title")]],
+    ["tomas", "Tomas y tierra", [sec("outlet-group-title")]],
+    ["prot", "Protecciones", [sec("protection-group-title"), document.querySelector("#reset-button")]],
+    ["instr", "Instrumentos", [sec("multimeter-title"), document.querySelector("#power-form")]],
+    ["ayuda", "Ayuda", [document.querySelector(".wire-help")]],
+  ];
+  const tabs = document.createElement("div");
+  tabs.className = "rib-tabs"; tabs.setAttribute("role", "tablist");
+  const panel = document.createElement("div");
+  panel.className = "rib-panel";
+  lib.querySelectorAll(".library-heading, .library-hint").forEach((e) => e.remove());
+  const paneles = {};
+  grupos.forEach(([id, texto, nodos]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "rib-tab"; b.dataset.tab = id; b.textContent = texto; b.setAttribute("role", "tab");
+    tabs.append(b);
+    const p = document.createElement("div");
+    p.className = "rib-sub"; p.dataset.sub = id; p.hidden = true;
+    nodos.filter(Boolean).forEach((n) => p.append(n));
+    panel.append(p); paneles[id] = p;
+  });
+  lib.prepend(panel); lib.prepend(tabs);
+  const abrir = (id) => {
+    tabs.querySelectorAll(".rib-tab").forEach((b) => { const on = b.dataset.tab === id; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+    Object.entries(paneles).forEach(([k, p]) => { p.hidden = k !== id; });
+    panel.hidden = !id;
+    try { localStorage.setItem("sed-cinta", id || ""); } catch {}
+  };
+  tabs.addEventListener("click", (e) => {
+    const b = e.target.closest(".rib-tab"); if (!b) return;
+    abrir(b.classList.contains("on") ? "" : b.dataset.tab);
+  });
+  let ini = "mando";
+  try { const g = localStorage.getItem("sed-cinta"); if (g !== null) ini = g; } catch {}
+  abrir(ini);
+})();
+
+// Zoom con Ctrl + rueda (centrado en el cursor) y desplazamiento arrastrando sobre el fondo con el mouse.
+elements.viewport.addEventListener("wheel", (event) => {
+  if (!(event.ctrlKey || event.metaKey)) return;
+  event.preventDefault();
+  const box = elements.viewport.getBoundingClientRect();
+  const px = event.clientX - box.left, py = event.clientY - box.top;
+  const wx = (elements.viewport.scrollLeft + px) / zoomScale;
+  const wy = (elements.viewport.scrollTop + py) / zoomScale;
+  fitZoomEnabled = false;
+  applyZoom(zoomScale * (event.deltaY < 0 ? 1.15 : 1 / 1.15), true);
+  elements.viewport.scrollLeft = wx * zoomScale - px;
+  elements.viewport.scrollTop = wy * zoomScale - py;
+}, { passive: false });
+
+let panMouse = null;
+elements.svg.addEventListener("pointerdown", (event) => {
+  if (event.pointerType !== "mouse" || event.button !== 0) return;
+  const t = event.target;
+  const fondo = t === elements.svg || (t.tagName === "rect" && t.parentNode === elements.svg);
+  if (!fondo) return;
+  panMouse = { x: event.clientX, y: event.clientY, sl: elements.viewport.scrollLeft, st: elements.viewport.scrollTop };
+  elements.viewport.classList.add("is-panning");
+});
+window.addEventListener("pointermove", (event) => {
+  if (!panMouse) return;
+  elements.viewport.scrollLeft = panMouse.sl - (event.clientX - panMouse.x);
+  elements.viewport.scrollTop = panMouse.st - (event.clientY - panMouse.y);
+});
+window.addEventListener("pointerup", () => { panMouse = null; elements.viewport.classList.remove("is-panning"); });
 
 elements.svg.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && selectedTerminal) {

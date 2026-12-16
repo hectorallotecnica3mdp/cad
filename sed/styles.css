@@ -1666,3 +1666,75 @@ h2 {
     transition-duration: .01ms !important;
   }
 }
+
+/* ===== Orden general: una sola pantalla, sin barras anidadas ===== */
+.canvas-viewport.is-panning { cursor: grabbing; }
+.canvas-viewport { cursor: grab; scrollbar-width: auto; scrollbar-color: #5a6661 #1b1f1e; }
+.canvas-viewport::-webkit-scrollbar { width: 12px; height: 12px; }
+.canvas-viewport::-webkit-scrollbar-track { background: #1b1f1e; }
+.canvas-viewport::-webkit-scrollbar-thumb { background: #4b5651; border-radius: 6px; border: 2px solid #1b1f1e; }
+.schematic { margin: 0 auto; }
+.library { scrollbar-width: thin; scrollbar-color: #4b5651 transparent; }
+
+@media (min-width: 901px) {
+  .app-shell { width: calc(100% - 32px); max-width: none; }
+  .topbar { height: 48px; }
+  main { padding: 10px 0 18px; }
+  .intro { display: none; }
+  .editor {
+    height: calc(100vh - 78px);
+    min-height: 520px;
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
+  .library { overflow-y: auto; min-height: 0; }
+  .workbench { display: flex; flex-direction: column; min-height: 0; }
+  .canvas-frame { flex: 1; min-height: 0; }
+  .canvas-viewport { height: 100%; min-height: 0; }
+  .canvas-footer, .workbench-toolbar, .fault-alert { flex: none; }
+  .floating-meter { min-width: 210px; }
+  .learning-strip, .disclaimer { margin-top: 12px; }
+}
+
+/* Textos más legibles */
+.library-group h3, .palette-item small, .canvas-footer p, .wire-legend, .toolbar-button { font-size: 11px; }
+.toolbar-button { padding: 5px 9px; }
+.learning-strip p, .learning-strip p b { font-size: 11px; }
+.disclaimer p { font-size: 10.5px; }
+
+/* ===== Cinta de componentes: menús colgantes ===== */
+.editor { display: flex !important; flex-direction: column; gap: 8px; }
+.library { flex: none; padding: 0; overflow: visible; border-radius: 9px; }
+.rib-tabs { display: flex; gap: 2px; padding: 6px 8px 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid #303633; }
+.rib-tab { padding: 8px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; background: transparent; color: #aab3ae; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.rib-tab:hover { background: #242a28; color: #e8ebe7; }
+.rib-tab.on { background: #2b3a31; border-color: #3c5246; color: #bfe6c9; }
+.rib-panel { padding: 8px 10px; background: #1f2623; border-radius: 0 0 9px 9px; }
+.rib-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rib-sub[hidden] { display: none; }
+.rib-sub .library-group { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
+.rib-sub .library-group h3 { display: none; }
+.rib-sub .palette-item { width: auto; min-width: 0; grid-template-columns: 30px auto; gap: 8px; padding: 5px 12px 5px 6px; }
+.rib-sub .palette-item .add-mark { display: none; }
+.rib-sub .palette-item small { font-size: 10px; }
+.rib-sub .earth-notice { flex-basis: 100%; margin: 2px 0 0; font-size: 11px; }
+.rib-sub .instrument-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 4px 8px; border: 0; background: transparent; }
+.rib-sub .instrument-panel h3 { margin: 0; font-size: 12px; }
+.rib-sub .instrument-panel p { margin: 0; font-size: 11px; }
+.rib-sub .instrument-panel p:not(#multimeter-help):not(#power-message) { display: none; }
+.rib-sub .instrument-panel output { padding: 3px 10px; min-width: 90px; }
+.rib-sub .wire-help { margin: 0; }
+.rib-sub .reset-button { margin: 0 0 0 8px; width: auto; }
+@media (min-width: 901px) {
+  .editor { height: calc(100vh - 78px); }
+  .workbench { flex: 1; }
+}
+@media (max-width: 720px) {
+  .editor { height: auto; }
+  .rib-sub .palette-item { min-width: 0; }
+}
+
+.intro { display: none; }
+.floating-meter { top: 10px; right: 14px; bottom: auto; min-width: 150px; max-width: 220px; padding: 6px 10px; }
+.floating-meter p { display: none; }
+.floating-meter output { font-size: 20px; padding: 4px 8px; }
+.schematic { margin: 0; }

@@ -19,6 +19,7 @@ const BREAKER_X0 = 460;
 const BREAKER_STEP = 130;
 const ROW_X0 = 200;
 const ROWS_Y0 = 790;
+const WRAP_X = 1700; // ancho máximo de una fila antes de partirla en otra banda
 const MIN_WIDTH = 1400;
 
 export function encodeCad(descriptor) {
@@ -213,9 +214,15 @@ export function buildStateFromCad(descriptor) {
     let height = 0;
 
     if (c.tipo === "IUG") {
+      const rowYBase = rowY;
       const groups = agruparIluminacion(pts, avisos);
       let x0 = ROW_X0;
+      let banda = 0;
       groups.forEach((g, gi) => {
+        // Si la fila se hace muy larga, el grupo sigue en una banda nueva debajo.
+        const anchoGrupo = (g.switches.length ? g.switches.length * 150 + 40 : 0) + Math.max(g.lamps.length, 1) * 130 + 60;
+        if (x0 > ROW_X0 && x0 + anchoGrupo > WRAP_X) { banda += 1; x0 = ROW_X0; }
+        const rowY = rowYBase + banda * 270;
         const ys = rowY + 110;
         const yl = rowY + 50;
         const bus = rowY + 225;
@@ -280,9 +287,9 @@ export function buildStateFromCad(descriptor) {
         x0 = lampX0 + Math.max(lampList.length, 1) * 130 + 60;
         maxX = Math.max(maxX, x0);
       });
-      height = 260;
+      height = (banda + 1) * 270 - 10;
     } else {
-      const perRow = 12;
+      const perRow = 8;
       const items = pts.filter((p) => !SWITCH_TYPES.has(p.tipo) && p.tipo !== "luz" && p.tipo !== "aplique");
       const slot = c.tipo === "TUE" ? 330 : 140;
       const rows = Math.max(1, Math.ceil(items.length / (c.tipo === "TUE" ? 4 : perRow)));
