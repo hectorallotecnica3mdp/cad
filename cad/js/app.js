@@ -237,6 +237,13 @@ function colocarPunto(q, tolCm) {
   const tc = TIPOS_PUNTO[tipo].circuito;
   const pos = ubicarPunto(q, tipo, tolCm);
   let nuevoId = null;
+  let rotInicial = 0;
+  if (ES_LLAVE.has(tipo)) {
+    const cerca = P().puntos.filter((x) => ES_LLAVE.has(x.tipo) && Math.hypot(x.x - pos.x, x.y - pos.y) < 12);
+    if (cerca.length >= 3) { toast('Ya hay 3 llaves en ese punto'); return; }
+    // Las llaves que comparten punto se abren en abanico (0°, 45°, 315°) para no superponerse.
+    rotInicial = [0, 45, 315][cerca.length];
+  }
   modelo.mutar((p) => {
     let cid = S.circSel[tc];
     if (cid === '__nuevo' || (!cid && tc === 'TUE')) cid = crearCircuito(p, tc).id;
@@ -244,6 +251,7 @@ function colocarPunto(q, tolCm) {
       cid = (p.circuitos.find((c) => c.tipo === tc) || crearCircuito(p, tc)).id;
     }
     const pt = { id: uid(p, 'p'), tipo, x: pos.x, y: pos.y, circuito: cid };
+    if (rotInicial) pt.rot = rotInicial;
     if (TIPOS_PUNTO[tipo].va && tc === 'TUE') pt.va = TIPOS_PUNTO[tipo].va;
     p.puntos.push(pt);
     nuevoId = pt.id;
@@ -379,12 +387,29 @@ function iconoSVG(tipo) {
   return `<svg viewBox="-22 -22 44 44" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">${body}</svg>`;
 }
 function claveCirc() { return S.elecKind === 'cano' ? 'CANO' : (S.elecKind === 'tablero' || S.elecKind === 'seccional') ? 'IUG' : TIPOS_PUNTO[S.elecKind].circuito; }
+// Paleta de símbolos eléctricos ordenada por grupos (cada uno con su título y botones del mismo tamaño).
+const GRUPOS_PALETA = [
+  ['Iluminación', ['luz', 'aplique']],
+  ['Comando', ['interruptor', 'combinacion']],
+  ['Tomas', ['toma1', 'toma2']],
+  ['Artefactos', ['aire', 'cocina']],
+  ['Tablero', ['tablero', 'seccional']],
+  ['Canalización', ['cano']],
+];
+const ETIQUETA_PALETA = {
+  luz: 'Boca de luz', aplique: 'Aplique', interruptor: 'Llave simple', combinacion: 'Combinación',
+  toma1: 'Toma simple', toma2: 'Toma doble', aire: 'Aire acond.', cocina: 'Cocina',
+  tablero: 'Principal', seccional: 'Seccional', cano: 'Caño',
+};
+const NOMBRE_COMPLETO = { aplique: 'Aplique de pared', combinacion: 'Llave de combinación', aire: 'Aire acondicionado', cocina: 'Cocina / horno', tablero: 'Tablero principal', seccional: 'Tablero seccional' };
+const ICONO_CANO = '<svg viewBox="-22 -22 44 44" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M-16 12 C -6 12, -4 -12, 16 -12"/></svg>';
 function actualizarPaleta() {
-  $('#paletaBtns').innerHTML = Object.entries(TIPOS_PUNTO).map(([k, t]) =>
-    `<button class="pbtn${k === S.elecKind ? ' on' : ''}" data-k="${k}" aria-pressed="${k === S.elecKind}">${iconoSVG(k)}<span>${t.nombre.replace('Tomacorriente', 'Toma')}</span></button>`).join('') +
-    `<button class="pbtn${S.elecKind === 'tablero' ? ' on' : ''}"     data-k="tablero" aria-pressed="${S.elecKind === 'tablero'}">${iconoSVG('tablero')}<span>Tablero principal</span></button>` +
-    `<button class="pbtn${S.elecKind === 'seccional' ? ' on' : ''}"   data-k="seccional" aria-pressed="${S.elecKind === 'seccional'}">${iconoSVG('seccional')}<span>Tablero seccional</span></button>` +
-    `<button class="pbtn${S.elecKind === 'cano' ? ' on' : ''}"        data-k="cano" aria-pressed="${S.elecKind === 'cano'}"><svg viewBox="-22 -22 44 44" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M-16 10 C-4 10 -4 -10 16 -10"/></svg><span>Caño</span></button>`;
+  const boton = (k) => `<button class="pbtn${k === S.elecKind ? ' on' : ''}" data-k="${k}" aria-pressed="${k === S.elecKind}" title="${esc(NOMBRE_COMPLETO[k] || ETIQUETA_PALETA[k] || (TIPOS_PUNTO[k] && TIPOS_PUNTO[k].nombre) || k)}">${k === 'cano' ? ICONO_CANO : iconoSVG(k)}<span>${esc(ETIQUETA_PALETA[k] || (TIPOS_PUNTO[k] && TIPOS_PUNTO[k].nombre) || k)}</span></button>`;
+  const conocidos = new Set(GRUPOS_PALETA.flatMap(([, ks]) => ks));
+  const otros = Object.keys(TIPOS_PUNTO).filter((k) => !conocidos.has(k)); // tipos nuevos: no se pierden
+  const grupos = otros.length ? [...GRUPOS_PALETA.slice(0, -1), ['Otros', otros], GRUPOS_PALETA.at(-1)] : GRUPOS_PALETA;
+  $('#paletaBtns').innerHTML = grupos.map(([titulo, ks]) =>
+    `<div class="pgrupo${ks.length === 1 ? ' sola' : ''}" role="group" aria-label="${titulo}"><div class="pgt">${titulo}</div><div class="pgb">${ks.map(boton).join('')}</div></div>`).join('');
   const tc = claveCirc();
   $('#btnTerminarCano').hidden = S.elecKind !== 'cano';
   if (S.elecKind !== 'cano') S.canoTrazo = [];
@@ -708,7 +733,7 @@ document.addEventListener('keydown', (e) => {
           : S.sel.tipo === 'seccional' ? (p.seccionales || []).find((x) => x.id === S.sel.id)
           : S.sel.tipo === 'mueble' ? (p.muebles || []).find((x) => x.id === S.sel.id)
           : p.puntos.find((x) => x.id === S.sel.id);
-        if (q) q.rot = ((q.rot || 0) + 90) % 360;
+        if (q) q.rot = ((q.rot || 0) + 45) % 360;
       });
       pedir();
     }
@@ -753,7 +778,7 @@ function renderProps() {
       <label>Circuito<select id="pCirc">${opts}${q.circuito && opts.includes(`value="${q.circuito}"`) ? '' : '<option value="" selected>(sin circuito)</option>'}</select></label>
       ${(ES_LUZ.has(q.tipo) || ES_LLAVE.has(q.tipo)) ? `<label>N.º<input id="pNum" type="text" maxlength="3" autocomplete="off" style="max-width:84px" placeholder="${esc(numerosDePuntos(p, modelo.derivados).get(q.id) || 'auto')}" value="${esc(q.num || '')}"></label>` : ''}
       ${t.circuito === 'TUE' ? `<label>Potencia (VA)<input id="pVA" type="number" inputmode="numeric" step="100" value="${q.va ?? t.va}"></label>` : ''}
-      <button class="btn" data-p="rotar">Girar 90°</button>
+      <button class="btn" data-p="rotar">Girar 45°</button>
       <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
   } else if (s.tipo === 'mueble') {
     const mu = (p.muebles || []).find((x) => x.id === s.id);
@@ -761,7 +786,7 @@ function renderProps() {
     const def = mueblePorId(mu.tipo);
     html = `<div class="fila"><strong>${esc(def.nombre)}</strong>
       <span class="ayuda">${mu.ancho}×${mu.alto} cm</span>
-      <button class="btn" data-p="rotar">Girar 90°</button>
+      <button class="btn" data-p="rotar">Girar 45°</button>
       <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
   } else if (s.tipo === 'tramo' || s.tipo === 'caneria') {
     const m = s.tipo === 'caneria' ? (p.canerias || []).find((x) => x.id === s.id) : null;
@@ -779,9 +804,9 @@ function renderProps() {
       <div class="fila"><span class="ayuda">Arrastrá el punto del medio del caño para curvarlo.</span>${(P().viasTramo || {})[s.id] ? '<button class="btn" data-p="enderezar">Enderezar caño</button>' : ''}</div>
       <p class="ayuda">Vacío = usa el del circuito. Solo este caño lleva los cables y el tipo que confirmes o escribas.</p>`;
   } else if (s.tipo === 'seccional') {
-    html = '<div class="fila"><strong>Tablero seccional</strong><span class="ayuda">Arrastralo para moverlo.</span><button class="btn" data-p="rotar">Girar 90°</button><button class="btn peligro" data-p="borrar">Borrar</button></div>';
+    html = '<div class="fila"><strong>Tablero seccional</strong><span class="ayuda">Arrastralo para moverlo.</span><button class="btn" data-p="rotar">Girar 45°</button><button class="btn peligro" data-p="borrar">Borrar</button></div>';
   } else if (s.tipo === 'tablero') {
-    html = '<div class="fila"><strong>Tablero principal</strong><span class="ayuda">Los caños salen desde acá. Arrastralo para moverlo.</span><button class="btn" data-p="rotar">Girar 90°</button><button class="btn peligro" data-p="borrar">Borrar</button></div>';
+    html = '<div class="fila"><strong>Tablero principal</strong><span class="ayuda">Los caños salen desde acá. Arrastralo para moverlo.</span><button class="btn" data-p="rotar">Girar 45°</button><button class="btn peligro" data-p="borrar">Borrar</button></div>';
   } else if (s.tipo === 'ambiente') {
     const a = modelo.derivados.find((x) => x.id === s.id);
     if (!a) { S.sel = null; props.hidden = true; return; }
@@ -816,7 +841,7 @@ props.addEventListener('click', (e) => {
         : s.tipo === 'seccional' ? (p.seccionales || []).find((x) => x.id === s.id)
         : s.tipo === 'mueble' ? (p.muebles || []).find((x) => x.id === s.id)
         : p.puntos.find((x) => x.id === s.id);
-      if (q) q.rot = ((q.rot || 0) + 90) % 360;
+      if (q) q.rot = ((q.rot || 0) + 45) % 360;
     }); break;
     case 'ambiente': abrirAmbiente(s.id); break;
   }
@@ -1068,16 +1093,26 @@ $('#dlgCircuitos').addEventListener('close', () => { actualizarPaleta(); renderP
 function abrirMaestro() {
   const rev = revisarProyecto(P(), modelo.derivados);
   const faltas = rev.issues.filter((i) => i.severidad === 'falta');
-  const avisos = rev.issues.filter((i) => i.severidad === 'aviso');
-  const item = (i, idx) => `<div class="issue ${i.severidad}"><div class="txt">${esc(i.texto)}<small>${esc(i.ref || '')}</small></div>${i.enfocar ? `<button class="btn" data-i="${idx}">Corregir</button>` : ''}</div>`;
+  const avisos = rev.issues.filter((i) => i.severidad === 'aviso' && !i.revisado);
+  const revisadas = rev.issues.filter((i) => i.severidad === 'aviso' && i.revisado);
+  const item = (i, idx) => `<div class="issue ${i.severidad}${i.revisado ? ' revisado' : ''}"><div class="txt">${i.revisado ? '✔ ' : ''}${esc(i.texto)}<small>${esc(i.ref || '')}${i.revisado ? ' · marcado como revisado' : ''}</small></div><div class="acc">${i.enfocar ? `<button class="btn" data-i="${idx}">${i.clave ? 'Ver' : 'Corregir'}</button>` : ''}${i.clave ? (i.revisado ? `<button class="btn" data-pend="${idx}">Volver a pendiente</button>` : `<button class="btn primario" data-rev="${idx}">✔ Ya revisé</button>`) : ''}</div></div>`;
   let h = rev.grado ? `<p class="resumen">Superficie cubierta ${r1(rev.m2Total)} m² · grado de electrificación <b>${rev.grado.nombre}</b></p>` : '';
   h += rev.conforme ? '<div class="maestro-ok">✅ Proyecto conforme</div>' : `<h3>Faltantes (${faltas.length})</h3>${faltas.map((i) => item(i, rev.issues.indexOf(i))).join('')}`;
   if (avisos.length) h += `<h3>Recomendaciones (${avisos.length})</h3>${avisos.map((i) => item(i, rev.issues.indexOf(i))).join('')}`;
+  if (revisadas.length) h += `<details class="revisadas"><summary>Ya revisadas (${revisadas.length})</summary>${revisadas.map((i) => item(i, rev.issues.indexOf(i))).join('')}</details>`;
   $('#maestroHtml').innerHTML = h;
   $('#maestroHtml').__issues = rev.issues;
   abrir('#dlgMaestro');
 }
 $('#maestroHtml').addEventListener('click', (e) => {
+  const marca = e.target.closest('button[data-rev], button[data-pend]');
+  if (marca) {
+    const clave = $('#maestroHtml').__issues[+(marca.dataset.rev ?? marca.dataset.pend)].clave;
+    const revisado = marca.dataset.rev !== undefined;
+    modelo.mutar((p) => { const r = { ...(p.revisados || {}) }; if (revisado) r[clave] = true; else delete r[clave]; p.revisados = r; });
+    abrirMaestro();
+    return;
+  }
   const b = e.target.closest('button[data-i]'); if (!b) return;
   const i = $('#maestroHtml').__issues[+b.dataset.i];
   cerrarDialogos();

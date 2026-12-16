@@ -11,6 +11,7 @@ export function nuevoProyecto(nombre = 'Proyecto nuevo') {
     escala: 50,
     paso: 10,
     ajustes: { diferencial: false, pat: false, textoRecto: true, numeros: true },
+    revisados: {}, // avisos del maestro que se verifican a mano y el usuario marcó como «ya revisado»
     config: {},
     muros: [],
     aberturas: [],
@@ -37,6 +38,7 @@ export function validarProyecto(d) {
   const base = nuevoProyecto();
   const p = { ...base, ...d };
   p.ajustes = { ...base.ajustes, ...(d.ajustes || {}) };
+  p.revisados = Object.fromEntries(Object.entries(d.revisados && typeof d.revisados === 'object' ? d.revisados : {}).filter(([k, v]) => v === true && typeof k === 'string').slice(0, 500));
   p.config = { ...base.config, ...(d.config && typeof d.config === 'object' ? d.config : {}) };
   p.capas = { ...base.capas, ...(d.capas || {}) };
   p.aberturas = Array.isArray(d.aberturas) ? d.aberturas : [];

@@ -554,12 +554,12 @@ export function cotaMuro(m, desplaz = 28) {
   };
 }
 
-/** Símbolo girado rot grados (múltiplos de 90); el texto no gira. */
+/** Símbolo girado rot grados (cualquier ángulo, p. ej. de a 45°); el texto no gira. */
 export function simbolo(tipo, rot = 0) {
   const base = simboloBase(tipo);
   const g = ((rot % 360) + 360) % 360;
   if (!g) return base;
-  const a = (g * Math.PI) / 180, c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+  const a = (g * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
   const R = (x, y) => [x * c - y * sn, x * sn + y * c];
   return base.map((pr) => {
     if (pr.t === 'line') { const [x1, y1] = R(pr.x1, pr.y1), [x2, y2] = R(pr.x2, pr.y2); return { ...pr, x1, y1, x2, y2 }; }

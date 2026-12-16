@@ -26,7 +26,8 @@ export function contarPuntosEnAmbiente(p, amb) {
 export function revisarProyecto(p, derivados) {
   const issues = [];
   const falta = (texto, ref, enfocar) => issues.push({ severidad: 'falta', texto, ref, enfocar });
-  const aviso = (texto, ref, enfocar) => issues.push({ severidad: 'aviso', texto, ref, enfocar });
+  // clave: aviso que se verifica a mano; si el usuario lo marcó «ya revisado» (p.revisados) llega con revisado = true.
+  const aviso = (texto, ref, enfocar, clave) => issues.push({ severidad: 'aviso', texto, ref, enfocar, ...(clave ? { clave, revisado: Boolean((p.revisados || {})[clave]) } : {}) });
 
   if (!derivados.length) {
     falta('Todavía no hay ambientes cerrados. Dibujá muros hasta cerrar al menos una pieza.', 'Plano', { tipo: 'general', herramienta: 'muro' });
@@ -64,7 +65,10 @@ export function revisarProyecto(p, derivados) {
       aviso(`${nombre}: si usás cocina o horno eléctrico, necesitan su circuito de uso especial (TUE).`, 'Aproximado', { tipo: 'ambiente', id: a.id, herramienta: 'cocina' });
     }
     if (a.tipo === 'bano') {
-      aviso(`${nombre}: verificá que las tomas queden fuera de los volúmenes de ducha/bañera y con diferencial de 30 mA (el simulador no modela volúmenes).`, 'Aproximado (771 / baños)', { tipo: 'ambiente', id: a.id });
+      // La clave incluye las tomas del baño y su posición: si se agrega, quita o mueve una toma, hay que volver a revisar.
+      const tomas = p.puntos.filter((q) => (q.tipo === 'toma1' || q.tipo === 'toma2') && pointInPolygon(q, a.poly))
+        .map((q) => `${q.id}@${Math.round(q.x / 5) * 5},${Math.round(q.y / 5) * 5}`).sort().join(';');
+      aviso(`${nombre}: verificá que las tomas queden fuera de los volúmenes de ducha/bañera y con diferencial de 30 mA (el simulador no modela volúmenes).`, 'Aproximado (771 / baños)', { tipo: 'ambiente', id: a.id }, `bano:${a.id}:${tomas}`);
     }
   }
 

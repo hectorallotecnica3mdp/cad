@@ -69,12 +69,21 @@ label.chk input { width: 24px; height: 24px; min-height: 0; }
 .flechas { display: flex; gap: 4px; }
 .flechas .ib { min-width: 48px; }
 
+/* Paleta de símbolos eléctricos: grupos con título y botones del mismo tamaño */
+#paletaBtns { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px; }
+.pgrupo { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; }
+.pgrupo + .pgrupo { padding-left: 10px; border-left: 1px solid var(--line); }
+.pgt { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+.pgb { display: flex; gap: 4px; }
 #paletaBtns .pbtn {
-  flex: 0 0 auto; min-width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; border-radius: 10px;
-  border: 1px solid var(--line); background: var(--bg3); font-size: 11px; cursor: pointer;
+  flex: 0 0 auto; width: 74px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px 2px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg3); font-size: 10.5px; line-height: 1.1; text-align: center; cursor: pointer;
 }
+#paletaBtns .pbtn span { display: block; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#paletaBtns .pbtn:hover { border-color: var(--mut); }
 #paletaBtns .pbtn.on, #paletaBtns .pbtn[aria-pressed="true"] { border-color: var(--acc); background: #3a3200; color: var(--acc); }
-#paletaBtns svg { width: 34px; height: 34px; }
+#paletaBtns svg { width: 26px; height: 26px; flex: 0 0 auto; }
+.pcirc { align-items: end; }
 
 #tools { display: flex; overflow-x: auto; scrollbar-width: none; background: var(--bg2); border-top: 2px solid var(--acc); padding-bottom: var(--safe-b); }
 #tools::-webkit-scrollbar { display: none; }
@@ -137,11 +146,14 @@ code { background: var(--bg3); padding: 1px 5px; border-radius: 4px; }
 
 #printArea { display: none; }
 @media (min-width: 900px) {
-  #paleta { position: fixed; left: 8px; top: 96px; z-index: 5; width: 148px; max-height: calc(100dvh - 190px); border: 1px solid var(--line); border-radius: 10px; padding: 6px; gap: 6px; }
+  #paleta { position: fixed; left: 8px; top: calc(var(--cabecera, 108px) + 40px); z-index: 5; width: 176px; max-height: calc(100dvh - var(--cabecera, 108px) - 56px); overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 6px; gap: 8px; }
   #paleta .fila { gap: 4px; }
-  #paletaBtns.fila.scroll { flex-wrap: wrap; overflow: visible; }
-  #paletaBtns .pbtn { min-width: 0; width: calc(50% - 2px); padding: 3px 2px; font-size: 10px; }
-  #paletaBtns svg { width: 22px; height: 22px; }
+  #paletaBtns { flex-direction: column; overflow: visible; gap: 8px; }
+  .pgrupo + .pgrupo { padding-left: 0; border-left: 0; padding-top: 6px; border-top: 1px solid var(--line); }
+  .pgb { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  #paletaBtns .pbtn { width: auto; min-width: 0; height: 54px; }
+  #paleta .pcirc .btn { min-height: 30px; padding: 2px 8px; }
+  .pgrupo.sola .pbtn { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 3px 10px; grid-column: 1 / -1; height: 44px; font-size: 12px; }
   #paleta label { width: 100%; }
   #paleta .btn { min-height: 34px; padding: 4px 8px; font-size: 12px; flex: 1; }
   .tool { min-height: 52px; flex-direction: row; gap: 6px; font-size: 13px; }
@@ -207,3 +219,8 @@ table.cc-fases { margin-top: 10px; }
 #fila #nombre { flex: 1 1 160px; min-width: 120px; height: 34px; min-height: 34px; padding: 3px 8px; margin-left: 6px; }
 #subbarra .sb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #subbarra .sb span:has(svg) { display: grid; place-items: center; height: 22px; }
+
+.issue .acc { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.issue.revisado { opacity: .75; border-left-color: #3fb950; }
+details.revisadas { margin-top: 10px; }
+details.revisadas > summary { cursor: pointer; color: var(--mut); padding: 6px 0; }
