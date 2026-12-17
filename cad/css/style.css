@@ -224,3 +224,29 @@ table.cc-fases { margin-top: 10px; }
 .issue.revisado { opacity: .75; border-left-color: #3fb950; }
 details.revisadas { margin-top: 10px; }
 details.revisadas > summary { cursor: pointer; color: var(--mut); padding: 6px 0; }
+
+/* ===== Vista EDT (esquema de tablero) ===== */
+#selVista { display: inline-flex; border: 1px solid #3a424b; border-radius: 8px; overflow: hidden; flex: none; }
+#selVista button { padding: 6px 12px; border: 0; background: #20262c; color: #b7c0c9; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+#selVista button.on { background: #3a3414; color: #ffd400; }
+#vistaEdt { position: absolute; inset: 0; display: flex; flex-direction: column; background: #e9edf1; z-index: 5; }
+#vistaEdt[hidden] { display: none; }
+.edt-param { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; padding: 8px 12px; background: #20262c; color: #dfe5ea; border-bottom: 1px solid #3a424b; font-size: 12px; }
+.edt-param label { display: flex; flex-direction: column; gap: 3px; }
+.edt-param select { background: #14181c; color: #fff; border: 1px solid #4a535c; border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 13px; }
+.edt-ind { flex: 1 1 100%; }
+.edt-ind summary { cursor: pointer; color: #ffd400; }
+.edt-ind > div { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 6px; }
+.edt-acciones { margin-left: auto; display: flex; gap: 6px; }
+.edt-acciones button { padding: 6px 12px; border: 1px solid #ffd400; border-radius: 8px; background: none; color: #ffd400; font: inherit; font-size: 13px; cursor: pointer; }
+.edt-lienzo { flex: 1; min-height: 0; overflow: auto; padding: 10px; }
+.edt-lienzo svg { display: block; margin: 0 auto; background: #fff; max-width: none; width: min(100%, 1400px); height: auto; box-shadow: 0 2px 10px #0004; }
+@media (max-width: 720px) { #selVista button { padding: 6px 8px; font-size: 12px; } .edt-lienzo svg { width: 900px; } }
+@media print {
+  body.imprimiendo-edt > :not(main#stage) { display: none !important; }
+  body.imprimiendo-edt .edt-param, body.imprimiendo-edt #hint, body.imprimiendo-edt #zoomBtns { display: none !important; }
+  body.imprimiendo-edt main#stage { display: block !important; position: static !important; }
+  body.imprimiendo-edt #vistaEdt { position: static; display: block; background: #fff; }
+  body.imprimiendo-edt .edt-lienzo { overflow: visible; padding: 0; }
+  body.imprimiendo-edt .edt-lienzo svg { width: 100%; box-shadow: none; }
+}

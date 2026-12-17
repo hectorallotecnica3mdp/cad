@@ -3,6 +3,8 @@
 import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero } from './plano.js';
 import { nombreAmbiente } from './rules.js';
 import { primitivasMuebleMundo } from './muebles.js';
+import { primitivasEDT } from './edt.js';
+import { bbox } from './geometry.js';
 
 export const CAPAS = [
   { nombre: 'MUROS', color: 7 },
@@ -12,6 +14,8 @@ export const CAPAS = [
   { nombre: 'ELECTRICO', color: 2 },
   { nombre: 'COTAS', color: 1 },
   { nombre: 'TEXTO', color: 8 },
+  { nombre: 'EDT', color: 7 },
+  { nombre: 'EDT_PE', color: 3 },
 ];
 
 const f = (n) => (Math.abs(n) < 1e-9 ? 0 : Math.round(n * 1000) / 1000).toString();
@@ -137,6 +141,15 @@ export function generarDXF(p, derivados = []) {
     w.texto('TEXTO', a.anchor.x, a.anchor.y - 12, 14, nombre.toUpperCase());
     w.texto('TEXTO', a.anchor.x, a.anchor.y + 8, 10, `${a.m2.toFixed(2)} m2`.replace('.', ','));
   }
+  // EDT: esquema de tablero a la derecha del plano (1 px = 0.6 cm).
+  try {
+    const caja = p.muros.length ? bbox(p.muros.flatMap((m) => [{ x: m.x1, y: m.y1 }, { x: m.x2, y: m.y2 }])) : null;
+    const tx = (caja ? caja.x2 : 0) + 300, ty = caja ? caja.y1 : 0, k = 0.6;
+    for (const q of primitivasEDT(p).prims) {
+      if (q.t === 'line') w.linea(q.capa, tx + q.x1 * k, ty + q.y1 * k, tx + q.x2 * k, ty + q.y2 * k);
+      else w.texto(q.capa, tx + q.x * k, ty + q.y * k, q.h * k, q.s, 0, q.a === 'middle');
+    }
+  } catch { /* el plano se exporta igual si el esquema no se pudo armar */ }
   w.par(0, 'ENDSEC');
   w.par(0, 'EOF');
   return w.l.join('\r\n') + '\r\n';

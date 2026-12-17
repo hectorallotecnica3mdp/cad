@@ -20,6 +20,8 @@
       <button id="btnRedo" class="qb" data-icon="rehacer" aria-label="Rehacer" title="Rehacer (Ctrl+Y)"></button>
       <button id="btnMaestro" class="qb" title="El maestro revisa tu proyecto" aria-label="Maestro"><span class="emo" aria-hidden="true">👷</span><b id="badge" hidden>0</b></button>
       <span class="qsep" aria-hidden="true"></span>
+      <div id="selVista" role="group" aria-label="Vista"><button type="button" data-vista="plano" class="on" aria-pressed="true" title="Plano de la instalación">📐 Plano</button><button type="button" data-vista="edt" aria-pressed="false" title="EDT · Esquema de tablero (unifilar)">🔌 EDT</button></div>
+      <span class="qsep" aria-hidden="true"></span>
       <nav id="menus" role="tablist" aria-label="Menús"></nav>
       <input id="nombre" type="text" maxlength="60" placeholder="Nombre del proyecto" aria-label="Nombre del proyecto">
     </div>
@@ -28,6 +30,10 @@
 
   <main id="stage">
     <canvas id="cv" role="img" aria-label="Plano de la instalación eléctrica" aria-describedby="hint"></canvas>
+    <section id="vistaEdt" hidden aria-label="EDT · Esquema de tablero">
+      <div id="edtParam" class="edt-param"></div>
+      <div id="edtLienzo" class="edt-lienzo"></div>
+    </section>
     <div id="hint" aria-live="polite"></div>
     <div id="zoomBtns">
       <button id="zIn" class="ib" aria-label="Acercar">+</button>

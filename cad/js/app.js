@@ -12,6 +12,8 @@ import { generarDXF } from './dxf.js';
 import { urlSED } from './sed.js';
 import { calcularMateriales, htmlMateriales, aCSV } from './materiales.js';
 import { montarCinta } from './cinta.js';
+import { montarEDT } from './edt-ui.js';
+import { generarEDT } from './edt.js';
 import { EXTENSIONES, normalizarExtension, nombreConExtension, extensionPreferida, recordarExtension, guardarComo, guardarEn, abrirArchivo } from './archivo.js';
 import { ESCALAS, escalaSugerida, ajusteEscala, generarSVGPagina, htmlCuadroCargas } from './print.js';
 
@@ -1177,11 +1179,15 @@ export function prepararImpresion(escala) {
   $('#printArea').innerHTML =
     `<div class="pagina${portrait ? ' portrait' : ''}" style="height:${h - 1}mm;overflow:hidden">${pag.svg}</div>` +
     `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Cuadro de cargas</h2>${cuadro}<p style="font-size:9pt">Herramienta de aprendizaje: no reemplaza el proyecto de un instalador matriculado.</p></div>` +
-    `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Lista de materiales</h2>${htmlMateriales(calcularMateriales(P(), modelo.derivados))}</div>`;
+    `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="min-height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Lista de materiales</h2>${htmlMateriales(calcularMateriales(P(), modelo.derivados))}</div>` +
+    `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Esquema de tablero (EDT)</h2><div style="height:calc(100% - 16mm)">${generarEDT(P(), { fit: true }).svg}</div></div>`;
   $('#pageStyle').textContent = `@page { size: A4 ${portrait ? 'portrait' : 'landscape'}; margin: 0; }`;
   return pag;
 }
 window.addEventListener('afterprint', () => { $('#printArea').innerHTML = ''; });
+
+// ---------- EDT: esquema de tablero ----------
+const vistaEDT = montarEDT({ modelo, descargar });
 
 // ---------- ciclo de vida ----------
 let revT;
