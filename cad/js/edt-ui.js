@@ -1,6 +1,7 @@
 // Vista «EDT · Esquema de tablero» dentro del CAD: parámetros editables y esquema unifilar en vivo.
-import { generarEDT, valoresEDT, pdcDeCircuito, PDC_OPCIONES, kA } from './edt.js';
+import { generarEDT, valoresEDT, PDC_OPCIONES, CURVAS, kA } from './edt.js';
 import { cuadroDeCargas } from './loads.js';
+import { PROTECCIONES } from './rules.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -12,56 +13,91 @@ export function montarEDT({ modelo, descargar, aviso }) {
   const opciones = (lista, actual, fmt = (x) => x) => lista.map((v) => `<option value="${v}"${Number(v) === Number(actual) ? ' selected' : ''}>${fmt(v)}</option>`).join('');
   const lista = (extra) => [...new Set([...PDC_OPCIONES, extra])].sort((a, b) => a - b);
 
+  const CLAVES = ['general', 'diferencial', 'pdcGeneral', 'pdcCircuito', 'pdcDif', 'difMA', 'curvaITM', 'dps', 'dpsA', 'dpsKA'];
+
   function dibujar() {
     if (!activa) return;
     const p = modelo.p;
     const v = valoresEDT(p);
     const cg = cuadroDeCargas(p);
+    const kAtxt = (x) => `${kA(x)} kA`;
     const filaCirc = cg.filas.map((f) => {
       const c = p.circuitos.find((q) => q.id === f.id) || {};
       const propio = Number.isFinite(c.pdc);
-      return `<label class="edt-c"><span>${esc(f.nombre || f.tipo)}</span><select data-circ="${esc(f.id)}"><option value=""${propio ? '' : ' selected'}>Común (${kA(v.circuitos)} kA)</option>${opciones(lista(c.pdc), propio ? c.pdc : -1, (x) => `${kA(x)} kA`)}</select></label>`;
+      const aviso = f.subdimensionada ? '<b class="edt-av" title="La termomagnética no soporta la carga del circuito">⚠ no soporta la carga</b>' : f.superaMax ? '<b class="edt-av" title="Supera el máximo permitido para este tipo de circuito">⚠ supera el máx.</b>' : '';
+      return `<div class="edt-c"><span>${esc(f.nombre || f.tipo)}${f.manualProt ? ' <i title="Valor elegido a mano">✎</i>' : ''}</span>
+        <select data-circ="${esc(f.id)}" data-campo="proteccion" title="Corriente nominal"><option value=""${f.manualProt ? '' : ' selected'}>Auto (${f.protAuto} A)</option>${opciones(PROTECCIONES, f.manualProt ? f.proteccion : -1, (x) => `${x} A`)}</select>
+        <select data-circ="${esc(f.id)}" data-campo="pdc" title="Poder de corte"><option value=""${propio ? '' : ' selected'}>Común (${kAtxt(v.circuitos)})</option>${opciones(lista(c.pdc), propio ? c.pdc : -1, kAtxt)}</select>${aviso}</div>`;
     }).join('');
+    const marca = (m) => (m ? ' <i title="Valor elegido a mano">✎</i>' : '');
     // No se redibuja el panel si hay un control enfocado (para no perder el foco).
     if (!panel.contains(document.activeElement)) {
       panel.innerHTML = `
-        <label>Poder de corte general<select data-cfg="pdcGeneral">${opciones(lista(v.general), v.general, (x) => `${kA(x)} kA`)}</select></label>
-        <label>Termomagnéticas (común)<select data-cfg="pdcCircuito">${opciones(lista(v.circuitos), v.circuitos, (x) => `${kA(x)} kA`)}</select></label>
-        <label>Diferencial · poder de corte<select data-cfg="pdcDif">${opciones(lista(v.diferencial), v.diferencial, (x) => `${kA(x)} kA`)}</select></label>
-        <label>Diferencial · sensibilidad<select data-cfg="difMA">${opciones([10, 30, 100, 300, v.sensibilidadMA], v.sensibilidadMA, (x) => `${x} mA`)}</select></label>
-        <details class="edt-ind"><summary>Poder de corte por circuito</summary><div>${filaCirc || '<em>No hay circuitos.</em>'}</div></details>
-        <span class="edt-acciones"><button type="button" id="edtSvg">⬇ SVG</button><button type="button" id="edtImprimir">🖨 Imprimir</button></span>`;
+        <fieldset><legend>Interruptor general (TP y cabecera del TS)${marca(cg.generalManual)}</legend>
+          <label>Corriente<select data-cfg="general"><option value=""${cg.generalManual ? '' : ' selected'}>Auto (${cg.generalAuto} A)</option>${opciones(PROTECCIONES, cg.generalManual ? cg.general : -1, (x) => `${x} A`)}</select></label>
+          <label>Poder de corte<select data-cfg="pdcGeneral">${opciones(lista(v.general), v.general, kAtxt)}</select></label></fieldset>
+        <fieldset><legend>Diferencial${marca(cg.diferencialManual)}</legend>
+          <label>Corriente<select data-cfg="diferencial"><option value=""${cg.diferencialManual ? '' : ' selected'}>Auto (${cg.diferencialAuto} A)</option>${opciones([25, 40, 63, 80, 100], cg.diferencialManual ? cg.diferencial : -1, (x) => `${x} A`)}</select></label>
+          <label>Poder de corte<select data-cfg="pdcDif">${opciones(lista(v.diferencial), v.diferencial, kAtxt)}</select></label>
+          <label>Sensibilidad<select data-cfg="difMA">${opciones([10, 30, 100, 300, v.sensibilidadMA], v.sensibilidadMA, (x) => `${x} mA`)}</select></label></fieldset>
+        <fieldset><legend>Termomagnéticas de circuitos</legend>
+          <label>Curva<select data-cfg="curvaITM">${CURVAS.map((x) => `<option${x === v.curva ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+          <label>Poder de corte (común)<select data-cfg="pdcCircuito">${opciones(lista(v.circuitos), v.circuitos, kAtxt)}</select></label></fieldset>
+        <fieldset><legend>DPS (protector de sobretensiones)</legend>
+          <label class="edt-chk"><input type="checkbox" data-cfg="dps"${v.dps ? ' checked' : ''}> Incluir</label>
+          <label>Corriente<select data-cfg="dpsA"${v.dps ? '' : ' disabled'}>${opciones([...new Set([...PROTECCIONES, v.dpsA])].sort((a, b) => a - b), v.dpsA, (x) => `${x} A`)}</select></label>
+          <label>Poder de corte<select data-cfg="dpsKA"${v.dps ? '' : ' disabled'}>${opciones(lista(v.dpsKA), v.dpsKA, kAtxt)}</select></label></fieldset>
+        <details class="edt-ind"><summary>Corriente y poder de corte por circuito</summary><div>${filaCirc || '<em>No hay circuitos.</em>'}</div></details>
+        <span class="edt-acciones"><button type="button" id="edtAuto" title="Vuelve a los valores calculados">↺ Automático</button><button type="button" id="edtSvg">⬇ SVG</button><button type="button" id="edtImprimir">🖨 Imprimir</button></span>`;
     }
     lienzo.innerHTML = generarEDT(p).svg;
   }
 
   panel.addEventListener('change', (e) => {
-    const s = e.target.closest('select');
+    const s = e.target.closest('select, input');
     if (!s) return;
-    const val = s.value === '' ? null : Number(s.value);
     modelo.mutar((p) => {
-      if (s.dataset.cfg) p.config[s.dataset.cfg] = val;
-      else if (s.dataset.circ) { const c = p.circuitos.find((q) => q.id === s.dataset.circ); if (c) { if (val == null) delete c.pdc; else c.pdc = val; } }
+      if (s.dataset.cfg) {
+        const k = s.dataset.cfg;
+        if (s.type === 'checkbox') p.config[k] = s.checked;
+        else if (k === 'curvaITM') p.config[k] = s.value;
+        else p.config[k] = s.value === '' ? null : Number(s.value);
+      } else if (s.dataset.circ) {
+        const c = p.circuitos.find((q) => q.id === s.dataset.circ);
+        const campo = s.dataset.campo === 'proteccion' ? 'proteccion' : 'pdc';
+        if (c) { if (s.value === '') delete c[campo]; else c[campo] = Number(s.value); }
+      }
     });
-    panel.querySelectorAll('select:focus').forEach((x) => x.blur());
+    if (s.blur) s.blur();
+    panel.innerHTML = ''; // se rearma con los valores nuevos
     dibujar();
   });
   panel.addEventListener('click', (e) => {
+    if (e.target.id === 'edtAuto') {
+      modelo.mutar((p) => { CLAVES.forEach((k) => { delete p.config[k]; }); p.circuitos.forEach((c) => { delete c.pdc; delete c.proteccion; }); });
+      panel.innerHTML = ''; dibujar();
+    }
     if (e.target.id === 'edtSvg') descargar(`${(modelo.p.nombre || 'proyecto').replace(/[^\p{L}\p{N} _-]/gu, '')} - EDT.svg`, generarEDT(modelo.p).svg, 'image/svg+xml');
     if (e.target.id === 'edtImprimir') { document.body.classList.add('imprimiendo-edt'); window.print(); }
   });
   window.addEventListener('afterprint', () => document.body.classList.remove('imprimiendo-edt'));
 
-  function mostrar(cual) {
+  function mostrar(cual, { avisar = true } = {}) {
     activa = cual === 'edt';
     vista.hidden = !activa;
     $('#cv').style.visibility = activa ? 'hidden' : '';
     document.body.classList.toggle('vista-edt', activa);
     document.querySelectorAll('#selVista button').forEach((b) => { const on = b.dataset.vista === cual; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-    if (activa) dibujar();
+    if (activa) { panel.innerHTML = ''; dibujar(); }
     else window.dispatchEvent(new Event('resize'));
+    if (avisar && window.parent !== window) window.parent.postMessage({ tipo: 'vista-cambiada', vista: cual }, location.origin);
   }
   document.querySelectorAll('#selVista button').forEach((b) => b.addEventListener('click', () => mostrar(b.dataset.vista)));
   modelo.suscribir(() => { if (activa) dibujar(); });
+  // La pestaña «EDT» del sitio le pide al CAD que cambie de vista.
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.tipo !== 'vista') return;
+    mostrar(e.data.vista === 'edt' ? 'edt' : 'plano', { avisar: false });
+  });
   return { mostrar, dibujar };
 }

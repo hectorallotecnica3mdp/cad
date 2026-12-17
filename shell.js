@@ -2,7 +2,7 @@ import { pestanaDesdeHash, direccionSED } from './shell-lib.js';
 
 const marcos = { cad: document.getElementById('marcoCad'), sed: null };
 const contenedor = document.getElementById('marcos');
-const botones = { cad: document.getElementById('tabCad'), sed: document.getElementById('tabSed') };
+const botones = { cad: document.getElementById('tabCad'), sed: document.getElementById('tabSed'), edt: document.getElementById('tabEdt') };
 let actual = 'cad';
 
 function crearSED(direccion = 'sed/index.html') {
@@ -17,29 +17,36 @@ function crearSED(direccion = 'sed/index.html') {
   marcos.sed = f;
 }
 
-function mostrar(nombre, { enfocar = true } = {}) {
+function mostrar(nombre, { enfocar = true, desdeCad = false } = {}) {
   if (nombre === 'sed' && !marcos.sed) crearSED();
   actual = nombre;
-  for (const n of ['cad', 'sed']) {
+  // La pestaña EDT es el mismo marco del CAD puesto en su vista de esquema: se actualiza sola con el plano.
+  const marcoVisible = nombre === 'sed' ? 'sed' : 'cad';
+  for (const n of Object.keys(botones)) {
     const activo = n === nombre;
     botones[n].setAttribute('aria-selected', String(activo));
     botones[n].tabIndex = activo ? 0 : -1;
-    if (marcos[n]) marcos[n].classList.toggle('activo', activo);
   }
-  history.replaceState(null, '', nombre === 'cad' ? location.pathname + location.search : '#sed');
-  const m = marcos[nombre];
+  for (const n of ['cad', 'sed']) if (marcos[n]) marcos[n].classList.toggle('activo', n === marcoVisible);
+  if (marcoVisible === 'cad' && !desdeCad) {
+    try { marcos.cad.contentWindow.postMessage({ tipo: 'vista', vista: nombre === 'edt' ? 'edt' : 'plano' }, location.origin); } catch { /* aún no cargó */ }
+  }
+  history.replaceState(null, '', nombre === 'cad' ? location.pathname + location.search : '#' + nombre);
+  const m = marcos[marcoVisible];
   if (m) {
     try { m.contentWindow.dispatchEvent(new Event('resize')); } catch { /* otro origen: no hace falta */ }
     if (enfocar) m.contentWindow?.focus();
   }
 }
+marcos.cad.addEventListener('load', () => { if (actual === 'edt') marcos.cad.contentWindow.postMessage({ tipo: 'vista', vista: 'edt' }, location.origin); });
 window.cambiarPestana = mostrar; // lo usa el menú del programa de escritorio
 
 for (const [nombre, boton] of Object.entries(botones)) {
   boton.addEventListener('click', () => mostrar(nombre));
   boton.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      const otro = nombre === 'cad' ? 'sed' : 'cad';
+      const orden = ['cad', 'sed', 'edt'];
+      const otro = orden[(orden.indexOf(nombre) + (e.key === 'ArrowRight' ? 1 : 2)) % 3];
       mostrar(otro); botones[otro].focus(); e.preventDefault();
     }
   });
@@ -47,11 +54,13 @@ for (const [nombre, boton] of Object.entries(botones)) {
 window.addEventListener('keydown', (e) => {
   if (e.altKey && e.key === '1') { mostrar('cad'); e.preventDefault(); }
   if (e.altKey && e.key === '2') { mostrar('sed'); e.preventDefault(); }
+  if (e.altKey && e.key === '3') { mostrar('edt'); e.preventDefault(); }
 });
 
 // El botón «Ver tablero en SED» del CAD pasa el proyecto y abre la pestaña de SED.
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || e.source !== marcos.cad.contentWindow) return;
+  if (e.data && e.data.tipo === 'vista-cambiada') { mostrar(e.data.vista === 'edt' ? 'edt' : 'cad', { enfocar: false, desdeCad: true }); return; }
   const direccion = direccionSED(e.data);
   if (!direccion) return;
   crearSED(direccion);

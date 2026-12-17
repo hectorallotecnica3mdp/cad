@@ -56,3 +56,18 @@ test('el DXF incluye el esquema de tablero en capas propias', () => {
   assert.ok(primitivasEDT(p).prims.some((q) => q.t === 'text' && /30 mA/.test(q.s)));
   assert.doesNotMatch(dxf, /NaN|undefined/);
 });
+
+test('EDT: corrientes editables salen del cuadro de cargas (misma fuente que SED) y el DPS es opcional', async () => {
+  const { descriptorSED } = await import('../js/sed.js');
+  const p = conCircuitos();
+  p.config = { ...(p.config || {}), general: 32, diferencial: 40, curvaITM: 'B', dpsA: 25, dpsKA: 15 };
+  p.circuitos[0].proteccion = 20; p.circuitos[0].seccion = 2.5;
+  const svg = generarEDT(p).svg;
+  assert.match(svg, /x 32 A/); assert.match(svg, /x 40 A/); assert.match(svg, /x 25 A/);
+  assert.match(svg, /B 15 kA/); assert.match(svg, /x 20 A/);
+  const d = descriptorSED(p);
+  assert.equal(d.general, 32); assert.equal(d.diferencial, 40);
+  assert.equal(d.circuitos.find((c) => c.id === p.circuitos[0].id)?.proteccion, 20);
+  p.config.dps = false;
+  assert.doesNotMatch(generarEDT(p).svg, /DPS/);
+});

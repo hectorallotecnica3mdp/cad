@@ -11,6 +11,7 @@ const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 test('las pestañas se eligen por la dirección (#sed / #cad)', () => {
   assert.equal(pestanaDesdeHash('#sed'), 'sed');
   assert.equal(pestanaDesdeHash('#SED'), 'sed');
+  assert.equal(pestanaDesdeHash('#edt'), 'edt');
   assert.equal(pestanaDesdeHash('#cad'), 'cad');
   assert.equal(pestanaDesdeHash(''), 'cad');
   assert.equal(pestanaDesdeHash('#otra-cosa'), 'cad');

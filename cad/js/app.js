@@ -955,6 +955,7 @@ async function ejecutarAccion(acc) {
     case 'ajustes': abrirAjustes(); break;
     case 'pdf': abrirPdf(); break;
     case 'dxf': descargar(`${nombreArchivo()}.dxf`, generarDXF(P(), modelo.derivados), 'application/dxf'); toast('DXF exportado (unidades: cm)'); break;
+    case 'edt': vistaEDT.mostrar('edt'); break;
     case 'sed': { const u = urlSED(P(), modelo.derivados); if (!u) toast('Asigná puntos eléctricos a circuitos antes de abrir el tablero'); else abrirEnSED(u); break; }
     case 'ejemplo':
       if (confirm('Se reemplaza el proyecto actual por el de ejemplo (podés deshacer). ¿Continuar?')) { modelo.reemplazar(proyectoEjemplo()); S.sel = null; S.archivo = null; encuadrar(); }

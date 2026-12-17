@@ -250,3 +250,12 @@ details.revisadas > summary { cursor: pointer; color: var(--mut); padding: 6px 0
   body.imprimiendo-edt .edt-lienzo { overflow: visible; padding: 0; }
   body.imprimiendo-edt .edt-lienzo svg { width: 100%; box-shadow: none; }
 }
+
+/* EDT: panel por grupos */
+.edt-param fieldset { border: 1px solid var(--line, #2a323c); border-radius: 8px; margin: 0; padding: 4px 8px 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: end; }
+.edt-param legend { font-size: 12px; font-weight: 700; padding: 0 4px; }
+.edt-param i { color: #ffd400; font-style: normal; }
+.edt-c { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 3px 0; }
+.edt-c > span { min-width: 120px; }
+.edt-av { color: #ff9f43; font-size: 12px; }
+.edt-chk { flex-direction: row; align-items: center; gap: 4px; }

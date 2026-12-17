@@ -1,6 +1,6 @@
 // Lógica pura del contenedor con pestañas (se prueba en tests/sitio.test.js).
 
-export const PESTANAS = ['cad', 'sed'];
+export const PESTANAS = ['cad', 'sed', 'edt'];
 
 /** Pestaña pedida por la dirección (#sed o #cad). Por defecto, el CAD. */
 export function pestanaDesdeHash(hash) {
