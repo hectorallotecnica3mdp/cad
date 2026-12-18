@@ -296,3 +296,8 @@ details.revisadas > summary { cursor: pointer; color: var(--mut); padding: 6px 0
   .panel:not(#paleta) .flechas { display: flex; gap: 4px; }
   .panel:not(#paleta) > .ayuda { display: none; }
 }
+
+/* En la vista EDT no se muestran los menús ni paneles del plano (herramientas, paleta, capas, zoom del plano) */
+body.vista-edt #paleta, body.vista-edt #barraMuro, body.vista-edt #barraAb, body.vista-edt #barraMueble, body.vista-edt #props,
+body.vista-edt #zoomBtns, body.vista-edt #hint { display: none !important; }
+body.vista-edt #subbarra:has([data-herr], [data-capa], [data-zoom]) { display: none !important; }

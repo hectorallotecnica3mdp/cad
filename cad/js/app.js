@@ -238,19 +238,15 @@ function colocarPunto(q, tolCm) {
   }
   const tc = TIPOS_PUNTO[tipo].circuito;
   const pos = ubicarPunto(q, tipo, tolCm);
-  let nuevoId = null;
+  let nuevoId = null, rotNueva = null;
   if (ES_LLAVE.has(tipo)) {
-    // Llaves juntas: quedan una al lado de la otra sobre el muro (como un frente de 2 o 3 módulos), a 13 cm entre centros.
+    // Llaves en el mismo punto (hasta 3): comparten el círculo y cada una abre su palanca en abanico (0°, −45°, −90°), como en el símbolo normalizado.
     const cerca = P().puntos.filter((x) => ES_LLAVE.has(x.tipo) && Math.hypot(x.x - pos.x, x.y - pos.y) < 45);
-    if (cerca.length >= 3) { toast('Ya hay 3 llaves juntas en ese punto'); return; }
+    if (cerca.length >= 3) { toast('Ya hay 3 llaves en ese punto'); return; }
     if (cerca.length) {
-      const h = nearestWall(pos, P().muros, 80);
-      if (h) {
-        const { u } = dirMuro(h.wall);
-        const ref = cerca.reduce((m, x) => ((x.x - pos.x) * u.x + (x.y - pos.y) * u.y > (m.x - pos.x) * u.x + (m.y - pos.y) * u.y ? x : m), cerca[0]);
-        pos.x = r2(ref.x + u.x * 13); pos.y = r2(ref.y + u.y * 13);
-      }
-      toast(`Llave ${cerca.length + 1} de 3 juntas: queda al lado de la anterior`);
+      pos.x = cerca[0].x; pos.y = cerca[0].y;
+      rotNueva = (((cerca[0].rot || 0) - 45 * cerca.length) % 360 + 360) % 360;
+      toast(`Llave ${cerca.length + 1} de 3 en el mismo punto: abre su palanca en abanico`);
     }
   }
   modelo.mutar((p) => {
@@ -261,6 +257,7 @@ function colocarPunto(q, tolCm) {
     }
     const pt = { id: uid(p, 'p'), tipo, x: pos.x, y: pos.y, circuito: cid };
     if (TIPOS_PUNTO[tipo].va && tc === 'TUE') pt.va = TIPOS_PUNTO[tipo].va;
+    if (rotNueva != null) pt.rot = rotNueva;
     p.puntos.push(pt);
     nuevoId = pt.id;
   });

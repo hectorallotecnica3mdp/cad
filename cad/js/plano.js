@@ -264,6 +264,26 @@ export function numerosDePuntos(p, derivados = []) {
   return m;
 }
 /** Dónde va el número chico respecto del símbolo (cm): las llaves lo llevan abajo a la izquierda y las luces arriba a la derecha. */
+/**
+ * Posición del número de una llave dentro de un grupo de llaves juntas: cada número va sobre su propia llave,
+ * perpendicular a la fila (del lado del número por defecto), para que no se superpongan.
+ */
+export function posicionNumeroLlave(p, q) {
+  const base = posicionNumero(q.tipo);
+  // Llaves en el mismo punto: el número va en la punta de su propia palanca (la base apunta a −45°).
+  if (p.puntos.some((x) => x !== q && (x.tipo === 'interruptor' || x.tipo === 'combinacion') && Math.hypot(x.x - q.x, x.y - q.y) < 1)) {
+    const a = -Math.PI / 4 + ((q.rot || 0) * Math.PI) / 180;
+    return { dx: Math.cos(a) * 31, dy: Math.sin(a) * 31 };
+  }
+  const grupo = p.puntos.filter((x) => (x.tipo === 'interruptor' || x.tipo === 'combinacion') && Math.hypot(x.x - q.x, x.y - q.y) < CERCA_LLAVES);
+  if (grupo.length < 2) return base;
+  // eje de la fila (de las dos llaves más alejadas) y su normal
+  let a = grupo[0], b = grupo[1], mx = -1;
+  for (const i of grupo) for (const j of grupo) { const d = Math.hypot(i.x - j.x, i.y - j.y); if (d > mx) { mx = d; a = i; b = j; } }
+  const L = mx || 1, u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L }, n = { x: -u.y, y: u.x };
+  const sg = n.x * base.dx + n.y * base.dy >= 0 ? 1 : -1;
+  return { dx: n.x * sg * 22, dy: n.y * sg * 22 };
+}
 export const posicionNumero = (tipo) => (tipo === 'interruptor' || tipo === 'combinacion' ? { dx: -15, dy: 15 } : { dx: 15, dy: -15 });
 
 /** Cuánto hay que correr un texto horizontal para que no pise la línea a la que acompaña (up = perpendicular unitaria). */
@@ -288,6 +308,8 @@ export function cableadoAlimentacion(p) {
  * Devuelve [{circuito, color, nombre, tramos:[[{x,y},...]], largo, etiqueta}] (largo en cm).
  * etiqueta = {x, y, ang, up, cables, cano}: punto medio del tramo mas largo, angulo legible y normal "hacia arriba".
  */
+/** Llaves a menos de esta distancia (cm) comparten caja: un solo caño las alimenta. */
+export const CERCA_LLAVES = 60;
 export function canos(p, derivados = []) {
   const out = [];
   const nc = p.circuitos.length;
@@ -361,14 +383,23 @@ export function canos(p, derivados = []) {
         dentro.push(n);
       }
       if (porCentros) {
+        const hechas = new Set();
+        const zDe = (l) => {
+          const ids = (analisis.llaves.get(l.id) || { luces: [] }).luces;
+          return centros.filter((c) => ids.includes(c.id)).reduce((m, c) => (!m || man(l, c) < man(l, m) ? c : m), null);
+        };
         for (const l of llaves) {
           // La llave va al centro de su habitación (no al más cercano), sin necesidad de un caño dibujado a mano.
-          const ids = (analisis.llaves.get(l.id) || { luces: [] }).luces;
-          const z = centros.filter((c) => ids.includes(c.id)).reduce((m, c) => (!m || man(l, c) < man(l, m) ? c : m), null);
+          const z = zDe(l);
           if (!z) continue;
-          const b = { z, m: man(l, z) };
-          const esquina = idx % 2 ? { x: b.z.x + off * 2, y: l.y } : { x: l.x, y: b.z.y + off * 2 };
-          tramos.push(curva({ x: b.z.x, y: b.z.y }, esquina, { x: l.x, y: l.y })); claves.push(l.id);
+          // Llaves juntas que van al mismo centro (hasta 3 en el mismo punto): comparten caja y caño, que llega a la primera del grupo.
+          const ancla = llaves.find((x) => Math.hypot(x.x - l.x, x.y - l.y) < CERCA_LLAVES && zDe(x) === z) || l;
+          const clave = `${z.id}|${ancla.id}`;
+          if (hechas.has(clave)) continue;
+          hechas.add(clave);
+          const b = { z, m: man(ancla, z) };
+          const esquina = idx % 2 ? { x: b.z.x + off * 2, y: ancla.y } : { x: ancla.x, y: b.z.y + off * 2 };
+          tramos.push(curva({ x: b.z.x, y: b.z.y }, esquina, { x: ancla.x, y: ancla.y })); claves.push(ancla.id);
           largo += b.m;
         }
       }
@@ -497,7 +528,13 @@ export function verificarCanos(p, derivados = []) {
     }
     const conectados = new Set(tr.map((t, i) => (distPoli(raiz, t) <= 45 ? raizDe(i) : -1)).filter((x) => x >= 0));
     for (const q of p.puntos.filter((x) => x.circuito === k.circuito)) {
-      if (!tr.some((t, i) => conectados.has(raizDe(i)) && distPoli(q, t) <= 15)) res.sueltos.push({ id: q.id, circuito: k.circuito, tipo: q.tipo });
+      if (!tr.some((t, i) => conectados.has(raizDe(i)) && distPoli(q, t) <= 15)) {
+        // Una llave junto a otra del mismo circuito comparte su caja (y su caño).
+        const esLl = (x) => x.tipo === 'interruptor' || x.tipo === 'combinacion';
+        const vecinaConectada = esLl(q) && p.puntos.some((x) => x !== q && x.circuito === k.circuito && esLl(x) && Math.hypot(x.x - q.x, x.y - q.y) < CERCA_LLAVES
+          && tr.some((t, i) => conectados.has(raizDe(i)) && distPoli(x, t) <= 15));
+        if (!vecinaConectada) res.sueltos.push({ id: q.id, circuito: k.circuito, tipo: q.tipo });
+      }
     }
   }
   return res;

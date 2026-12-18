@@ -1,5 +1,5 @@
 // Exportación a PDF a escala: genera páginas A4 (SVG en mm) para imprimir / "Guardar como PDF".
-import { arcoSVG, canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero } from './plano.js';
+import { arcoSVG, canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
 import { primitivasMuebleMundo } from './muebles.js';
 import { bbox } from './geometry.js';
 import { nombreAmbiente, gradoPorSuperficie, PROTECCIONES, SECCIONES, DIFERENCIALES } from './rules.js';
@@ -147,7 +147,7 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
     for (const q of p.puntos) {
       const n = nums.get(q.id);
       if (!n) continue;
-      const o = posicionNumero(q.tipo), bx = X(q.x + o.dx), by = Y(q.y + o.dy), r = n2(2.1 + 0.9 * (n.length - 1));
+      const o = posicionNumeroLlave(p, q), bx = X(q.x + o.dx), by = Y(q.y + o.dy), r = n2(2.1 + 0.9 * (n.length - 1));
       out.push(`<circle cx="${bx}" cy="${by}" r="${r}" fill="#fff" stroke="#000" stroke-width="0.25"/><text x="${bx}" y="${n2(by + 0.1)}" font-size="2.6" font-weight="bold" text-anchor="middle" dominant-baseline="middle" fill="#000">${esc(n)}</text>`);
     }
   }

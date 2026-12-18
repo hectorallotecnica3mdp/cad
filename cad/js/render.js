@@ -1,5 +1,5 @@
 // Dibujo en Canvas 2D y pruebas de impacto (hit-testing).
-import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, intervaloAbertura, puntoMedioCano, numerosDePuntos, posicionNumero } from './plano.js';
+import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, intervaloAbertura, puntoMedioCano, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
 import { primitivasMueble } from './muebles.js';
 import { projectOnSegment, pointInPolygon } from './geometry.js';
 import { nombreAmbiente } from './rules.js';
@@ -234,7 +234,12 @@ export function dibujar(ctx, W, H, e) {
       ctx.beginPath();
       for (const pr of simbolo(q.tipo, q.rot)) if (pr.t !== 'text') prim(ctx, pr, esc, q.x, q.y);
       ctx.stroke();
-      if (q.tipo === 'interruptor' || q.tipo === 'combinacion') { ctx.beginPath(); ctx.arc(q.x, q.y, 5 * esc, 0, Math.PI * 2); ctx.fill(); }
+      if (q.tipo === 'interruptor' || q.tipo === 'combinacion') {
+        // Punto de unión (caja) de la llave: es donde se conecta el caño, igual que el centro de una boca.
+        ctx.beginPath(); ctx.arc(q.x, q.y, 5 * esc, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 1.6 / v.z; ctx.beginPath(); ctx.arc(q.x, q.y, 8 * esc, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 2 / v.z;
+      }
+
       if (q.tipo === 'aire') {
         ctx.font = `bold ${8 * esc}px system-ui, sans-serif`; ctx.fillText('AA', q.x, q.y);
         ctx.font = `${11 / v.z}px system-ui, sans-serif`;
@@ -250,7 +255,7 @@ export function dibujar(ctx, W, H, e) {
       const n = nums.get(q.id);
       if (!n) continue;
       const c = p.circuitos.find((k) => k.id === q.circuito);
-      const o = posicionNumero(q.tipo), bx = q.x + o.dx * esc, by = q.y + o.dy * esc, r = 6.5 * esc + (n.length > 1 ? 2.5 * esc * (n.length - 1) : 0);
+      const o = posicionNumeroLlave(p, q), bx = q.x + o.dx * esc, by = q.y + o.dy * esc, r = 6.5 * esc + (n.length > 1 ? 2.5 * esc * (n.length - 1) : 0);
       ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2);
       ctx.fillStyle = c ? c.color : '#ff3d3d'; ctx.fill(); ctx.lineWidth = 1.2 / v.z; ctx.strokeStyle = '#0d1117'; ctx.stroke();
       ctx.fillStyle = '#0d1117'; ctx.font = `700 ${8.5 * esc}px system-ui, sans-serif`; ctx.fillText(n, bx, by + 0.5 * esc);
@@ -292,10 +297,17 @@ export function dibujar(ctx, W, H, e) {
     ctx.setLineDash([]); ctx.fillStyle = TEMA.preview;
     for (const q of e.canoTrazo) { ctx.beginPath(); ctx.arc(q.x, q.y, 4 / v.z, 0, Math.PI * 2); ctx.fill(); }
   }
+  // Con la herramienta de caño se resaltan los puntos de unión disponibles (bocas, llaves, tomas).
+  if (e.canoTrazo && e.cursor) {
+    ctx.save(); ctx.setLineDash([]); ctx.lineWidth = 1.5 / v.z; ctx.strokeStyle = TEMA.preview;
+    for (const q of p.puntos) { ctx.beginPath(); ctx.arc(q.x, q.y, 11 / v.z, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.restore();
+  }
   // Cursor con snap
   if (e.cursor) {
-    ctx.strokeStyle = TEMA.preview; ctx.lineWidth = 1.5 / v.z;
-    ctx.beginPath(); ctx.arc(e.cursor.x, e.cursor.y, 6 / v.z, 0, Math.PI * 2); ctx.stroke();
+    const sobrePunto = e.canoTrazo && p.puntos.some((q) => Math.hypot(q.x - e.cursor.x, q.y - e.cursor.y) < 0.5);
+    ctx.strokeStyle = sobrePunto ? '#ffd400' : TEMA.preview; ctx.lineWidth = (sobrePunto ? 3 : 1.5) / v.z;
+    ctx.beginPath(); ctx.arc(e.cursor.x, e.cursor.y, (sobrePunto ? 14 : 6) / v.z, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.restore();
 }
@@ -316,7 +328,18 @@ export function elementoEn(p, derivados, wx, wy, tol, sinTramos) {
     const d = Math.hypot(q.x - wx, q.y - wy);
     if (d <= Math.max(tol, 14) && (!mejor || d < mejor.d)) mejor = { tipo: 'punto', id: q.id, d };
   }
-  if (mejor) return mejor;
+  if (mejor) {
+    // Llaves en el mismo punto: se elige la palanca hacia la que se tocó (palanca base a −45°, más su giro).
+    const base = p.puntos.find((q) => q.id === mejor.id);
+    const grupo = base ? p.puntos.filter((q) => q.tipo === base.tipo && Math.hypot(q.x - base.x, q.y - base.y) < 1) : [];
+    if (grupo.length > 1 && Math.hypot(base.x - wx, base.y - wy) > 6) {
+      const ang = Math.atan2(wy - base.y, wx - base.x);
+      const dif = (q) => { const d = Math.abs((((ang - (-Math.PI / 4 + ((q.rot || 0) * Math.PI) / 180)) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d; };
+      const m = grupo.reduce((a, b) => (dif(b) < dif(a) ? b : a), grupo[0]);
+      return { tipo: 'punto', id: m.id, d: mejor.d };
+    }
+    return mejor;
+  }
   for (const m of ver('canos') ? p.canerias || [] : []) {
     for (let i = 1; i < m.pts.length; i++) {
       const pr = projectOnSegment(P, m.pts[i - 1], m.pts[i]);
