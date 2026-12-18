@@ -1270,11 +1270,13 @@ function contentBounds() {
   return { x: x1, y: y1, w: Math.min(schematicDimensions.width, x2 + pad) - x1, h: Math.min(schematicDimensions.height, y2 + pad) - y1 };
 }
 
+let fitTodo = false; // «Ver todo» encuadra todo el esquema; por defecto se prioriza que se lea (ancho completo) y se recorre con el mouse.
 function fitZoomToViewport() {
   const b = contentBounds();
   const widthScale = elements.viewport.clientWidth / b.w;
   const heightScale = elements.viewport.clientHeight / b.h;
-  applyZoom(Math.min(widthScale, heightScale, 1));
+  const todo = Math.min(widthScale, heightScale, 1);
+  applyZoom(fitTodo ? todo : Math.max(todo, Math.min(widthScale, 0.55, 1)));
   const libre = elements.viewport.clientWidth - b.w * zoomScale;
   if (libre > 0) {
     elements.svg.style.marginLeft = `${Math.max(0, libre / 2 - b.x * zoomScale)}px`;
@@ -1786,6 +1788,7 @@ elements.zoomOut.addEventListener("click", () => {
 });
 elements.zoomFit.addEventListener("click", () => {
   fitZoomEnabled = true;
+  fitTodo = true;
   fitZoomToViewport();
 });
 window.addEventListener("resize", () => {

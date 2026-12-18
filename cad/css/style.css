@@ -248,7 +248,7 @@ details.revisadas > summary { cursor: pointer; color: var(--mut); padding: 6px 0
   body.imprimiendo-edt main#stage { display: block !important; position: static !important; }
   body.imprimiendo-edt #vistaEdt { position: static; display: block; background: #fff; }
   body.imprimiendo-edt .edt-lienzo { overflow: visible; padding: 0; }
-  body.imprimiendo-edt .edt-lienzo svg { width: 100%; box-shadow: none; }
+  body.imprimiendo-edt .edt-lienzo svg { width: 100% !important; height: auto !important; box-shadow: none; }
 }
 
 /* EDT: panel por grupos */
@@ -259,3 +259,40 @@ details.revisadas > summary { cursor: pointer; color: var(--mut); padding: 6px 0
 .edt-c > span { min-width: 120px; }
 .edt-av { color: #ff9f43; font-size: 12px; }
 .edt-chk { flex-direction: row; align-items: center; gap: 4px; }
+
+/* ===== Más lugar para trabajar (pantallas anchas) ===== */
+@media (min-width: 721px) {
+  #fila { min-height: 38px; }
+  #fila #nombre { height: 30px; min-height: 30px; }
+  #subbarra { padding: 3px 8px; gap: 4px; }
+  #subbarra .sb { flex-direction: row; gap: 6px; min-width: 0; padding: 3px 10px; font-size: 12px; }
+  #subbarra .sb span { font-size: 16px; }
+  #subbarra .sb svg { width: 18px; height: 18px; }
+  #subbarra .sb span:has(svg) { height: 18px; }
+}
+/* EDT: parámetros plegables */
+.edt-param { display: block; padding: 0; }
+.edt-barra { display: flex; align-items: center; gap: 10px; padding: 4px 10px; }
+.edt-barra button, .edt-cuerpo button { background: #14181c; color: #fff; border: 1px solid #4a535c; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.edt-resumen { flex: 1; min-width: 0; color: #9aa6b2; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.edt-acciones { display: flex; gap: 6px; }
+.edt-cuerpo { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; padding: 6px 12px 8px; border-top: 1px solid #3a424b; max-height: 45vh; overflow: auto; }
+.edt-cuerpo[hidden] { display: none; }
+.edt-lienzo svg { width: auto; max-width: none; flex: none; }
+.edt-lienzo { display: block; }
+.edt-lienzo svg { margin: 0 auto; }
+.edt-zoom { display: flex; gap: 4px; }
+.edt-zoom [data-z=pct] { min-width: 52px; }
+
+/* Paneles de herramienta (muro, puerta, mueble, propiedades): una sola franja baja en pantallas anchas */
+@media (min-width: 721px) {
+  .panel:not(#paleta) { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 4px 10px; max-height: 20dvh; }
+  .panel:not(#paleta) .fila { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; }
+  .panel:not(#paleta) label { display: flex; flex-direction: row; align-items: center; gap: 6px; font-size: 12px; margin: 0; }
+  .panel:not(#paleta) input, .panel:not(#paleta) select { height: 30px; min-height: 30px; padding: 2px 8px; font-size: 13px; width: auto; }
+  .panel:not(#paleta) #largo { width: 100px; }
+  .panel:not(#paleta) .btn { min-height: 30px; padding: 3px 12px; font-size: 13px; }
+  .panel:not(#paleta) .ib { width: 30px; height: 30px; min-height: 30px; font-size: 14px; }
+  .panel:not(#paleta) .flechas { display: flex; gap: 4px; }
+  .panel:not(#paleta) > .ayuda { display: none; }
+}

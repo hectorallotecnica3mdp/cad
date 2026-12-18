@@ -1738,3 +1738,21 @@ h2 {
 .floating-meter p { display: none; }
 .floating-meter output { font-size: 20px; padding: 4px 8px; }
 .schematic { margin: 0; }
+
+
+/* ===== Más lugar para trabajar ===== */
+@media (min-width: 901px) {
+  .topbar { height: 34px; border-bottom: 0; }
+  .topbar .brand { font-size: 13px; }
+  .topbar .brand-mark { transform: scale(.75); transform-origin: left center; }
+  main { padding: 2px 0 0; }
+  .editor { height: calc(100vh - 40px); min-height: 420px; gap: 4px; }
+}
+.rib-tabs { padding: 3px 6px 0; }
+.rib-tab { padding: 5px 12px; font-size: 12px; }
+.rib-panel { padding: 4px 8px; }
+.rib-sub .palette-item { padding: 3px 10px 3px 5px; grid-template-columns: 24px auto; }
+.rib-sub .palette-item small { display: none; }
+.workbench-toolbar { padding: 4px 10px; min-height: 0; }
+.canvas-footer { padding: 3px 10px; min-height: 0; }
+.simulation-status { font-size: 11px; padding: 3px 9px; }
