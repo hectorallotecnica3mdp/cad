@@ -1,6 +1,6 @@
 // Generador de DXF (ASCII, formato R12/AC1009) escrito a mano. Unidades: cm.
 // El eje Y se invierte (en pantalla crece hacia abajo; en CAD hacia arriba).
-import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
+import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
 import { nombreAmbiente } from './rules.js';
 import { primitivasMuebleMundo } from './muebles.js';
 import { primitivasEDT } from './edt.js';
@@ -104,6 +104,14 @@ export function generarDXF(p, derivados = []) {
       const kk = Math.max(0, Math.abs(nx) * c.texto.length * 9 * 0.6 / 2 + Math.abs(ny) * 9 / 2 - 9 / 2);
       w.texto('COTAS', c.x + nx * kk, c.y + ny * kk, 9, c.texto, 0);
     } else w.texto('COTAS', c.x, c.y, 9, c.texto, (-c.angulo * 180) / Math.PI);
+  }
+  // Cotas libres entre puntos
+  for (const c of p.cotas || []) {
+    const g = geometriaCota(c);
+    w.linea('COTAS', g.A.x, g.A.y, g.B.x, g.B.y);
+    for (const q of [...g.refs, ...g.marcas]) w.linea('COTAS', q.x1, q.y1, q.x2, q.y2);
+    const tx = g.mid.x + g.n.x * g.sg * 8, ty = g.mid.y + g.n.y * g.sg * 8;
+    w.texto('COTAS', tx, ty, 9, g.texto, p.ajustes?.textoRecto !== false ? 0 : (-g.ang * 180) / Math.PI);
   }
   for (const o of p.aberturas) {
     const m = p.muros.find((q) => q.id === o.muro);

@@ -206,6 +206,7 @@ function borrar(sel) {
     else if (sel.tipo === 'tablero') delete p.tablero;
     else if (sel.tipo === 'seccional') p.seccionales = (p.seccionales || []).filter((s) => s.id !== sel.id);
     else if (sel.tipo === 'caneria') p.canerias = (p.canerias || []).filter((m) => m.id !== sel.id);
+    else if (sel.tipo === 'cota') p.cotas = (p.cotas || []).filter((c) => c.id !== sel.id);
   });
   if (S.sel && S.sel.id === sel.id) S.sel = null;
   renderProps();
@@ -339,11 +340,13 @@ const AYUDAS = {
   elec: 'Elegí el punto y tocá el plano para colocarlo',
   mueble: 'Elegí el mueble y tocá el plano para colocarlo',
   borrar: 'Tocá un elemento para borrarlo',
+  cota: 'Cota: tocá el primer punto y después el segundo (se pegan a puntos, muros y tablero)',
 };
 function setTool(t) {
   S.tool = t;
   if (t !== 'muro') { S.start = null; S.preview = null; }
-  if (t !== 'sel' && t !== 'elec' && t !== 'puerta' && t !== 'ventana' && t !== 'mueble') S.sel = null;
+  if (t !== 'cota') S.cotaIni = null;
+  if (t !== 'sel' && t !== 'elec' && t !== 'puerta' && t !== 'ventana' && t !== 'mueble' && t !== 'cota') S.sel = null;
   $$('.tool[data-tool]').forEach((b) => {
     const on = b.dataset.tool === t;
     b.classList.toggle('on', on);
@@ -478,6 +481,27 @@ function terminarCano() {
     S.sel = { tipo: 'caneria', id }; renderProps(); toast('Caño agregado');
   }
   pedir();
+}
+// Cota libre: se pega a puntos eléctricos, tableros, esquinas de muros o la grilla.
+function puntoCota(w, tol) {
+  const p = P();
+  const cand = [...p.puntos, ...(p.seccionales || []), ...(p.tablero ? [p.tablero] : [])];
+  let m = null;
+  for (const q of cand) { const d = dist(q, w); if (d <= Math.max(tol, 12) && (!m || d < m.d)) m = { x: q.x, y: q.y, d }; }
+  if (m) return { x: m.x, y: m.y };
+  const n = nodoCercano(w, Math.max(tol, 12));
+  if (n) return { x: n.x, y: n.y };
+  return gridSnap(w, 5);
+}
+function cotaClick(w, tol) {
+  const q = puntoCota(w, tol);
+  if (!S.cotaIni) { S.cotaIni = q; S.cursor = q; toast('Ahora tocá el segundo punto'); return; }
+  if (dist(S.cotaIni, q) < 1) { toast('Elegí otro punto'); return; }
+  let id;
+  const a = S.cotaIni;
+  modelo.mutar((p) => { id = uid(p, 'c'); (p.cotas = p.cotas || []).push({ id, a: { x: a.x, y: a.y }, b: { x: q.x, y: q.y }, off: 30 }); });
+  S.cotaIni = null; S.sel = { tipo: 'cota', id };
+  renderProps(); toast('Cota agregada · «Elegir» para voltearla de lado o borrarla');
 }
 function puntoCano(w, tol) {
   const p = P();
@@ -636,8 +660,9 @@ cv.addEventListener('pointermove', (e) => {
     }
   } else if (S.tool === 'muro') {
     actualizarPreviewMuro(w, tol);
-  } else if (S.tool === 'sel' || S.tool === 'elec' || S.tool === 'borrar' || S.tool === 'mueble') {
+  } else if (S.tool === 'sel' || S.tool === 'elec' || S.tool === 'borrar' || S.tool === 'mueble' || S.tool === 'cota') {
     if (S.tool === 'elec' && S.elecKind === 'cano') S.cursor = puntoCano(w, tol);
+    if (S.tool === 'cota') S.cursor = puntoCota(w, tol);
     pedir();
   }
 });
@@ -701,6 +726,8 @@ function soltar(e) {
   } else if (S.tool === 'mueble') {
     if (hit && hit.tipo === 'mueble') { S.sel = { tipo: 'mueble', id: hit.id }; renderProps(); }
     else colocarMueble(w);
+  } else if (S.tool === 'cota') {
+    cotaClick(w, tol);
   } else if (S.tool === 'borrar') {
     if (hit && hit.tipo !== 'ambiente') { borrar({ tipo: hit.tipo, id: hit.id }); toast('Borrado · podés deshacer'); }
   }
@@ -787,6 +814,13 @@ function renderProps() {
       ${t.circuito === 'TUE' ? `<label>Potencia (VA)<input id="pVA" type="number" inputmode="numeric" step="100" value="${q.va ?? t.va}"></label>` : ''}
       <button class="btn" data-p="rotar">Girar 45°</button>
       <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
+  } else if (s.tipo === 'cota') {
+    const c = (p.cotas || []).find((x) => x.id === s.id);
+    if (!c) { S.sel = null; props.hidden = true; return; }
+    html = `<div class="fila"><strong>Cota</strong><span class="ayuda">${Math.round(Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y))} cm</span>
+      <label>Separación (cm)<input id="pCotaOff" type="number" inputmode="numeric" step="5" value="${Math.round(c.off ?? 30)}" style="max-width:90px"></label>
+      <button class="btn" data-p="cotaLado">Cambiar de lado</button>
+      <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
   } else if (s.tipo === 'mueble') {
     const mu = (p.muebles || []).find((x) => x.id === s.id);
     if (!mu) { S.sel = null; props.hidden = true; return; }
@@ -850,6 +884,7 @@ props.addEventListener('click', (e) => {
         : p.puntos.find((x) => x.id === s.id);
       if (q) q.rot = ((q.rot || 0) + 45) % 360;
     }); break;
+    case 'cotaLado': modelo.mutar((p) => { const c = (p.cotas || []).find((x) => x.id === s.id); if (c) c.off = -(c.off ?? 30); }); renderProps(); break;
     case 'ambiente': abrirAmbiente(s.id); break;
   }
   pedir();
@@ -859,6 +894,7 @@ props.addEventListener('change', (e) => {
   if (!s) return;
   const id = e.target.id;
   if (id === 'pLargo') setLargoMuro(s.id, parseFloat(e.target.value));
+  else if (id === 'pCotaOff') modelo.mutar((p) => { const c = (p.cotas || []).find((x) => x.id === s.id); const v = parseFloat(e.target.value); if (c && Number.isFinite(v) && v !== 0) c.off = v; });
   else if (id === 'pAncho' || id === 'pPos') {
     modelo.mutar((p) => {
       const o = p.aberturas.find((x) => x.id === s.id);
@@ -1218,7 +1254,7 @@ function bucle() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     dibujar(ctx, S.W, S.H, {
       p: P(), derivados: modelo.derivados, v: S.view, sel: S.sel, preview: S.preview, canoTrazo: S.canoTrazo,
-      cursor: S.tool === 'muro' || S.tool === 'elec' ? S.cursor : null, resalte: S.resalte,
+      cursor: S.tool === 'muro' || S.tool === 'elec' || S.tool === 'cota' ? S.cursor : null, cotaIni: S.cotaIni, resalte: S.resalte,
     });
   }
   requestAnimationFrame(bucle);

@@ -578,6 +578,25 @@ function simboloBase(tipo) {
   }
 }
 
+/**
+ * Cota libre entre dos puntos: línea paralela desplazada `off` cm, con líneas de referencia y marcas a 45°.
+ * Devuelve las puntas de la línea de cota (A, B), los segmentos de referencia y el texto (cm, entero).
+ */
+export function geometriaCota(c) {
+  const dx = c.b.x - c.a.x, dy = c.b.y - c.a.y, L = Math.hypot(dx, dy) || 1;
+  const u = { x: dx / L, y: dy / L }, n = { x: -u.y, y: u.x };
+  const off = Number.isFinite(c.off) ? c.off : 30, sg = off < 0 ? -1 : 1;
+  const A = { x: c.a.x + n.x * off, y: c.a.y + n.y * off }, B = { x: c.b.x + n.x * off, y: c.b.y + n.y * off };
+  const ext = (P, Q) => ({ x1: P.x + n.x * 3 * sg, y1: P.y + n.y * 3 * sg, x2: Q.x + n.x * 4 * sg, y2: Q.y + n.y * 4 * sg });
+  const t = 4; // media longitud de la marca a 45°
+  const marca = (Q) => ({ x1: Q.x - (u.x + n.x) * t, y1: Q.y - (u.y + n.y) * t, x2: Q.x + (u.x + n.x) * t, y2: Q.y + (u.y + n.y) * t });
+  let ang = Math.atan2(u.y, u.x);
+  if (ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI;
+  ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+  const mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+  return { A, B, refs: [ext(c.a, A), ext(c.b, B)], marcas: [marca(A), marca(B)], texto: String(Math.round(L)), L, ang, mid, n, sg };
+}
+
 /** Posición de la cota de un muro (a un lado, desplazada). */
 export function cotaMuro(m, desplaz = 28) {
   const { L, u, n } = dirMuro(m);

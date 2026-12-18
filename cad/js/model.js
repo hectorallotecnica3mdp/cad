@@ -49,6 +49,7 @@ export function validarProyecto(d) {
   const num = (v) => Number.isFinite(v);
   p.muros = p.muros.filter((m) => [m.x1, m.y1, m.x2, m.y2].every(num));
   p.puntos = p.puntos.filter((m) => num(m.x) && num(m.y));
+  p.cotas = (Array.isArray(d.cotas) ? d.cotas : []).filter((c) => c && c.a && c.b && [c.a.x, c.a.y, c.b.x, c.b.y].every(num)).map((c) => ({ ...c, off: num(c.off) && c.off !== 0 ? c.off : 30 }));
   p.muebles = p.muebles.filter((m) => num(m.x) && num(m.y) && num(m.ancho) && num(m.alto));
   return p;
 }

@@ -1,5 +1,5 @@
 // Exportación a PDF a escala: genera páginas A4 (SVG en mm) para imprimir / "Guardar como PDF".
-import { arcoSVG, canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
+import { arcoSVG, canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
 import { primitivasMuebleMundo } from './muebles.js';
 import { bbox } from './geometry.js';
 import { nombreAmbiente, gradoPorSuperficie, PROTECCIONES, SECCIONES, DIFERENCIALES } from './rules.js';
@@ -91,6 +91,13 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
         out.push(`<path d="M ${X(x0)} ${Y(y0)} A ${n2(pr.r * k)} ${n2(pr.r * k)} 0 0 ${pr.delta > 0 ? 1 : 0} ${X(x1)} ${Y(y1)}" fill="none" stroke="#000" stroke-width="0.2"/>`);
       }
     }
+  }
+  if (cap.cotas !== false) for (const c of p.cotas || []) {
+    const g = geometriaCota(c);
+    const seg = (q) => `<line x1="${X(q.x1)}" y1="${Y(q.y1)}" x2="${X(q.x2)}" y2="${Y(q.y2)}"/>`;
+    const tx = X(g.mid.x + g.n.x * g.sg * 8), ty = Y(g.mid.y + g.n.y * g.sg * 8);
+    out.push(`<g stroke="#000" stroke-width="0.2" fill="none">${seg({ x1: g.A.x, y1: g.A.y, x2: g.B.x, y2: g.B.y })}${g.refs.map(seg).join('')}${g.marcas.map(seg).join('')}</g>`);
+    out.push(`<text x="${tx}" y="${ty}" font-size="2.2" text-anchor="middle" dominant-baseline="middle" fill="#000"${p.ajustes?.textoRecto !== false ? '' : ` transform="rotate(${n2((g.ang * 180) / Math.PI)} ${tx} ${ty})"`}>${esc(g.texto)}</text>`);
   }
   if (cap.cotas !== false) for (const m of p.muros) {
     const c = cotaMuro(m, 30 + (m.esp || ESPESOR) / 2);

@@ -1,5 +1,5 @@
 // Dibujo en Canvas 2D y pruebas de impacto (hit-testing).
-import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, puntoEnMuro, ESPESOR, intervaloAbertura, puntoMedioCano, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
+import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, intervaloAbertura, puntoMedioCano, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
 import { primitivasMueble } from './muebles.js';
 import { projectOnSegment, pointInPolygon } from './geometry.js';
 import { nombreAmbiente } from './rules.js';
@@ -135,6 +135,40 @@ export function dibujar(ctx, W, H, e) {
   }
 
   // Cotas
+  // Cotas libres (entre los puntos que el usuario eligió)
+  if (cap.cotas !== false) {
+    const fs = 11 / v.z;
+    for (const c of p.cotas || []) {
+      const g = geometriaCota(c);
+      const sel = e.sel && e.sel.tipo === 'cota' && e.sel.id === c.id;
+      ctx.save();
+      ctx.strokeStyle = sel ? '#ffd400' : TEMA.cota; ctx.fillStyle = sel ? '#ffd400' : TEMA.cota; ctx.lineWidth = (sel ? 2.4 : 1.3) / v.z; ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(g.A.x, g.A.y); ctx.lineTo(g.B.x, g.B.y);
+      for (const r of g.refs) { ctx.moveTo(r.x1, r.y1); ctx.lineTo(r.x2, r.y2); }
+      for (const m of g.marcas) { ctx.moveTo(m.x1, m.y1); ctx.lineTo(m.x2, m.y2); }
+      ctx.stroke();
+      ctx.font = `${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(g.texto).width;
+      ctx.translate(g.mid.x + g.n.x * g.sg * (7 + 3 / v.z), g.mid.y + g.n.y * g.sg * (7 + 3 / v.z));
+      if (p.ajustes?.textoRecto !== false) {
+        const k = Math.max(0, Math.abs(g.n.x) * w / 2 + Math.abs(g.n.y) * fs / 2 - fs / 2);
+        ctx.translate(g.n.x * g.sg * k * 0, g.n.y * g.sg * k * 0);
+      } else ctx.rotate(g.ang);
+      ctx.fillText(g.texto, 0, 0);
+      ctx.restore();
+    }
+    // Cota en curso: primer punto elegido y línea hasta el cursor
+    if (e.cotaIni && e.cursor) {
+      const L = Math.hypot(e.cursor.x - e.cotaIni.x, e.cursor.y - e.cotaIni.y);
+      ctx.save(); ctx.strokeStyle = TEMA.preview; ctx.fillStyle = TEMA.preview; ctx.lineWidth = 1.8 / v.z; ctx.setLineDash([6 / v.z, 4 / v.z]);
+      ctx.beginPath(); ctx.moveTo(e.cotaIni.x, e.cotaIni.y); ctx.lineTo(e.cursor.x, e.cursor.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(e.cotaIni.x, e.cotaIni.y, 4 / v.z, 0, Math.PI * 2); ctx.fill();
+      ctx.font = `bold ${13 / v.z}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText(`${Math.round(L)} cm`, (e.cotaIni.x + e.cursor.x) / 2, (e.cotaIni.y + e.cursor.y) / 2 - 12 / v.z);
+      ctx.restore();
+    }
+  }
   if (cap.cotas !== false) {
     const fs = 11 / v.z;
     ctx.font = `${fs}px system-ui, sans-serif`;
@@ -340,6 +374,11 @@ export function elementoEn(p, derivados, wx, wy, tol, sinTramos) {
     }
     return mejor;
   }
+  for (const c of ver('cotas') ? p.cotas || [] : []) {
+    const g = geometriaCota(c), pr = projectOnSegment(P, g.A, g.B);
+    if (pr.d <= Math.max(tol, 6) && (!mejor || pr.d < mejor.d)) mejor = { tipo: 'cota', id: c.id, d: pr.d };
+  }
+  if (mejor) return mejor;
   for (const m of ver('canos') ? p.canerias || [] : []) {
     for (let i = 1; i < m.pts.length; i++) {
       const pr = projectOnSegment(P, m.pts[i - 1], m.pts[i]);
