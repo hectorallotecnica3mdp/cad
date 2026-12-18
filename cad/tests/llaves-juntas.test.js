@@ -11,8 +11,8 @@ const base = () => {
   p.puntos = [
     { id: 'l1', tipo: 'luz', x: 200, y: 150, circuito: 'c1' },
     { id: 'a', tipo: 'interruptor', x: 20, y: 100, circuito: 'c1' },
-    { id: 'b', tipo: 'interruptor', x: 20, y: 124, circuito: 'c1' },
-    { id: 'c', tipo: 'interruptor', x: 20, y: 148, circuito: 'c1' },
+    { id: 'b', tipo: 'interruptor', x: 20, y: 100, rot: 315, circuito: 'c1' },
+    { id: 'c', tipo: 'interruptor', x: 20, y: 100, rot: 270, circuito: 'c1' },
   ];
   return p;
 };
@@ -25,10 +25,12 @@ test('llaves juntas comparten un solo caño y no figuran sueltas', () => {
   assert.ok(verificarCanos(p).sueltos.every((s) => !["a", "b", "c"].includes(s.id)));
 });
 
-test('los números de llaves juntas quedan separados', () => {
+test('llaves en bocas distintas (cruzando un muro) no se agrupan', () => {
   const p = base();
-  const pos = ['a', 'b', 'c'].map((id) => { const q = p.puntos.find((x) => x.id === id); const o = posicionNumeroLlave(p, q); return { x: q.x + o.dx, y: q.y + o.dy }; });
-  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(Math.hypot(pos[i].x - pos[j].x, pos[i].y - pos[j].y) >= 20);
+  p.puntos = p.puntos.filter((q) => q.tipo === 'luz');
+  p.puntos.push({ id: 'x', tipo: 'interruptor', x: 20, y: 100, circuito: 'c1' }, { id: 'y', tipo: 'interruptor', x: 60, y: 100, circuito: 'c1' });
+  const o = posicionNumeroLlave(p, p.puntos.find((q) => q.id === 'x'));
+  assert.deepEqual(o, { dx: -15, dy: 15 }); // posición normal de una llave sola
 });
 
 test('tres llaves en el mismo punto: números en la punta de cada palanca, sin pisarse', () => {

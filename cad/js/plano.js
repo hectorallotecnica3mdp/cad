@@ -272,8 +272,17 @@ export function posicionNumeroLlave(p, q) {
   const base = posicionNumero(q.tipo);
   // Llaves en el mismo punto: el número va en la punta de su propia palanca (la base apunta a −45°).
   if (p.puntos.some((x) => x !== q && (x.tipo === 'interruptor' || x.tipo === 'combinacion') && Math.hypot(x.x - q.x, x.y - q.y) < 1)) {
-    const a = -Math.PI / 4 + ((q.rot || 0) * Math.PI) / 180;
-    return { dx: Math.cos(a) * 31, dy: Math.sin(a) * 31 };
+    const a0 = -Math.PI / 4 + ((q.rot || 0) * Math.PI) / 180;
+    const otras = p.puntos.filter((x) => x !== q && Math.hypot(x.x - q.x, x.y - q.y) >= 1 && Math.hypot(x.x - q.x, x.y - q.y) < 90);
+    // Se prefiere la punta de la palanca; si hay otra boca de por medio, el número se corre hacia el lado libre.
+    let mejor = null;
+    for (const a of [a0, a0 + Math.PI, a0 + Math.PI / 2, a0 - Math.PI / 2]) {
+      const c = { dx: Math.cos(a) * 31, dy: Math.sin(a) * 31 };
+      const d = otras.reduce((m, x) => Math.min(m, Math.hypot(x.x - (q.x + c.dx), x.y - (q.y + c.dy))), Infinity);
+      if (d >= 26) return c;
+      if (!mejor || d > mejor.d) mejor = { c, d };
+    }
+    return mejor.c;
   }
   const grupo = p.puntos.filter((x) => (x.tipo === 'interruptor' || x.tipo === 'combinacion') && Math.hypot(x.x - q.x, x.y - q.y) < CERCA_LLAVES);
   if (grupo.length < 2) return base;
@@ -308,8 +317,8 @@ export function cableadoAlimentacion(p) {
  * Devuelve [{circuito, color, nombre, tramos:[[{x,y},...]], largo, etiqueta}] (largo en cm).
  * etiqueta = {x, y, ang, up, cables, cano}: punto medio del tramo mas largo, angulo legible y normal "hacia arriba".
  */
-/** Llaves a menos de esta distancia (cm) comparten caja: un solo caño las alimenta. */
-export const CERCA_LLAVES = 60;
+/** Llaves a menos de esta distancia (cm) están en la misma boca y comparten caja: un solo caño las alimenta. */
+export const CERCA_LLAVES = 12;
 export function canos(p, derivados = []) {
   const out = [];
   const nc = p.circuitos.length;

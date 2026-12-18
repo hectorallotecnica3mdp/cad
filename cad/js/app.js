@@ -242,7 +242,7 @@ function colocarPunto(q, tolCm) {
   let nuevoId = null, rotNueva = null;
   if (ES_LLAVE.has(tipo)) {
     // Llaves en el mismo punto (hasta 3): comparten el círculo y cada una abre su palanca en abanico (0°, −45°, −90°), como en el símbolo normalizado.
-    const cerca = P().puntos.filter((x) => ES_LLAVE.has(x.tipo) && Math.hypot(x.x - pos.x, x.y - pos.y) < 45);
+    const cerca = P().puntos.filter((x) => ES_LLAVE.has(x.tipo) && Math.hypot(x.x - pos.x, x.y - pos.y) < 12);
     if (cerca.length >= 3) { toast('Ya hay 3 llaves en ese punto'); return; }
     if (cerca.length) {
       pos.x = cerca[0].x; pos.y = cerca[0].y;
