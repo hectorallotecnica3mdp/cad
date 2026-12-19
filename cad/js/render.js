@@ -1,5 +1,5 @@
 // Dibujo en Canvas 2D y pruebas de impacto (hit-testing).
-import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, intervaloAbertura, puntoMedioCano, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
+import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, intervaloAbertura, puntosCurvaCano, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
 import { primitivasMueble } from './muebles.js';
 import { projectOnSegment, pointInPolygon } from './geometry.js';
 import { nombreAmbiente } from './rules.js';
@@ -214,12 +214,16 @@ export function dibujar(ctx, W, H, e) {
     }
     ctx.restore();
     if (e.sel && (e.sel.tipo === 'tramo' || e.sel.tipo === 'caneria')) {
-      const mp = puntoMedioCano(p, derivados, e.sel.id);
-      if (mp) {
+      const pts = puntosCurvaCano(p, derivados, e.sel.id);
+      if (pts) {
         ctx.save(); ctx.setLineDash([]); ctx.lineWidth = 2 / v.z;
-        ctx.fillStyle = mp.definido ? TEMA.sel : '#ffffff'; ctx.strokeStyle = '#0d1117';
-        ctx.beginPath(); ctx.arc(mp.x, mp.y, 7 / v.z, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(mp.x, mp.y, 2.4 / v.z, 0, Math.PI * 2); ctx.fillStyle = '#0d1117'; ctx.fill();
+        pts.forEach((mp, i) => {
+          ctx.fillStyle = mp.definido ? TEMA.sel : '#ffffff'; ctx.strokeStyle = '#0d1117';
+          ctx.beginPath(); ctx.arc(mp.x, mp.y, 7 / v.z, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(mp.x, mp.y, 2.4 / v.z, 0, Math.PI * 2); ctx.fillStyle = '#0d1117'; ctx.fill();
+          ctx.font = `bold ${9 / v.z}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3 / v.z; ctx.strokeStyle = '#0d1117'; ctx.fillStyle = '#ffffff';
+          ctx.strokeText(String(i + 1), mp.x, mp.y - 12 / v.z); ctx.fillText(String(i + 1), mp.x, mp.y - 12 / v.z); ctx.lineWidth = 2 / v.z;
+        });
         ctx.restore();
       }
     }

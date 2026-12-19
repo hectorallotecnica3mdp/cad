@@ -1,7 +1,7 @@
 // Aplicación: interacción, herramientas, diálogos y exportaciones.
 import { Modelo, proyectoEjemplo, nuevoProyecto, uid } from './model.js';
 import { dist, wallLength, nearestWall, projectOnSegment, bbox, TOL } from './geometry.js';
-import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito, cableadoAlimentacion, puntoMedioCano, numerosDePuntos } from './plano.js';
+import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito, cableadoAlimentacion, puntosCurvaCano, numerosDePuntos } from './plano.js';
 import { CATALOGO_MUEBLES, mueblePorId } from './muebles.js';
 import { dibujar, elementoEn, aMundo } from './render.js';
 import {
@@ -562,8 +562,9 @@ cv.addEventListener('pointerdown', (e) => {
   if (S.tool === 'sel' || S.tool === 'elec') {
     if (S.sel && (S.sel.tipo === 'tramo' || S.sel.tipo === 'caneria')) {
       // Punto medio del caño seleccionado: arrastrarlo para curvarlo.
-      const mp = puntoMedioCano(P(), modelo.derivados, S.sel.id);
-      if (mp && dist(w, mp) <= tol * 1.3) { S.drag = { tipo: 'via', id: S.sel.id, empezo: false }; return; }
+      const mps = puntosCurvaCano(P(), modelo.derivados, S.sel.id);
+      const k = mps ? mps.findIndex((m) => dist(w, m) <= tol * 1.3) : -1;
+      if (k >= 0) { S.drag = { tipo: 'via', id: S.sel.id, i: k, par: mps.map((m) => ({ x: m.x, y: m.y })), empezo: false }; return; }
     }
     const hit = elementoEn(P(), modelo.derivados, w.x, w.y, tol);
     if (S.tool === 'sel' && hit && (hit.tipo === 'punto' || hit.tipo === 'abertura' || hit.tipo === 'tablero' || hit.tipo === 'seccional' || hit.tipo === 'mueble')) {
@@ -610,7 +611,8 @@ cv.addEventListener('pointermove', (e) => {
       } else if (d.tipo === 'via' && dn.moved) {
         if (!d.empezo) { modelo.checkpoint(); d.empezo = true; }
         const pos = gridSnap(w, 5);
-        modelo.aplicar((p) => { p.viasTramo = { ...(p.viasTramo || {}), [d.id]: { x: pos.x, y: pos.y } }; });
+        d.par[d.i] = { x: pos.x, y: pos.y };
+        modelo.aplicar((p) => { p.viasTramo = { ...(p.viasTramo || {}), [d.id]: d.par.map((q) => ({ ...q })) }; });
       } else if (d.tipo === 'tablero' && dn.moved) {
         if (!d.empezo) { modelo.checkpoint(); d.empezo = true; }
         const pos = gridSnap(w, 5);
@@ -842,7 +844,7 @@ function renderProps() {
       <label>Caño<input id="pTCano" type="text" list="listaCanos" value="${esc(o.cano || '')}" placeholder="${esc(d.cano)}" maxlength="12"></label>
       ${m ? '<button class="btn peligro" data-p="borrar">Borrar</button>' : ''}</div>
       ${(!o.cables || !o.cano) ? `<div class="fila"><span class="ayuda">Sugerido, tocá para confirmar:</span>${!o.cables ? `<button class="btn chip" data-p="sug" data-f="cables">✓ ${esc(d.cables)}</button>` : ''}${!o.cano ? `<button class="btn chip" data-p="sug" data-f="cano">✓ ${esc(d.cano)}</button>` : ''}</div>` : ''}
-      <div class="fila"><span class="ayuda">Arrastrá el punto del medio del caño para curvarlo.</span>${(P().viasTramo || {})[s.id] ? '<button class="btn" data-p="enderezar">Enderezar caño</button>' : ''}</div>
+      <div class="fila"><span class="ayuda">Arrastrá los dos puntos (1 y 2) del caño para curvarlo.</span>${(P().viasTramo || {})[s.id] ? '<button class="btn" data-p="enderezar">Enderezar caño</button>' : ''}</div>
       <p class="ayuda">Vacío = usa el del circuito. Solo este caño lleva los cables y el tipo que confirmes o escribas.</p>`;
   } else if (s.tipo === 'seccional') {
     html = '<div class="fila"><strong>Tablero seccional</strong><span class="ayuda">Arrastralo para moverlo.</span><button class="btn" data-p="rotar">Girar 45°</button><button class="btn peligro" data-p="borrar">Borrar</button></div>';

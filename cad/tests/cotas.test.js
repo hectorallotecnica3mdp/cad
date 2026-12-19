@@ -22,3 +22,18 @@ test('las cotas libres salen en el PDF y en el DXF', () => {
   const pag = generarSVGPagina(p, [], 50, new Date('2025-01-02'));
   assert.match(pag.svg, />275</);
 });
+
+test('caño con dos puntos de curvatura: el recorrido pasa por la zona de ambos y los puntos se leen como lista', async () => {
+  const { viasDeCano, canos } = await import('../js/plano.js');
+  const { proyectoEjemplo } = await import('../js/model.js');
+  const p = proyectoEjemplo();
+  const k0 = canos(p).find((k) => k.claves.length);
+  const id = k0.claves[0];
+  assert.deepEqual(viasDeCano(p, id), []);
+  p.viasTramo = { [id]: { x: 10, y: 10 } };
+  assert.equal(viasDeCano(p, id).length, 1); // formato anterior (un punto)
+  p.viasTramo = { [id]: [{ x: 10, y: 10 }, { x: 50, y: 80 }] };
+  assert.equal(viasDeCano(p, id).length, 2);
+  const t = canos(p).find((k) => k.claves.includes(id)).tramos[k0.claves.indexOf(id)];
+  assert.ok(t.length >= 4);
+});

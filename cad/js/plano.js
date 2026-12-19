@@ -234,21 +234,29 @@ export function cableadoCircuito(c) {
 }
 
 
+/** Puntos de curvatura guardados de un caño: lista de 0, 1 o 2 puntos (un solo punto {x,y} es el formato anterior). */
+export function viasDeCano(p, id) {
+  const v = (p.viasTramo || {})[id];
+  const ok = (q) => q && Number.isFinite(q.x) && Number.isFinite(q.y);
+  if (Array.isArray(v)) return v.filter(ok).slice(0, 2);
+  return ok(v) ? [v] : [];
+}
+
 /**
- * Punto medio de un caño (para curvarlo arrastrándolo): el punto intermedio ya definido o, si no hay, el medio del recorrido.
- * Devuelve null si el caño no admite punto medio (caño manual con varios puntos propios).
+ * Los dos puntos con los que se curva un caño (se arrastran): los ya definidos o, si no hay, los que dividen el
+ * recorrido en tres partes. Devuelve null si el caño no admite puntos propios (caño manual con varios puntos).
  */
-export function puntoMedioCano(p, derivados, id) {
-  const via = (p.viasTramo || {})[id];
+export function puntosCurvaCano(p, derivados, id) {
   for (const k of canos(p, derivados)) {
     const i = k.claves.indexOf(id);
     if (i < 0) continue;
     const manual = (p.canerias || []).find((m) => m.id === id);
     if (manual && manual.pts.length > 2) return null;
-    if (via) return { x: via.x, y: via.y, definido: true };
-    const t = k.tramos[i];
-    const m = puntoA(t, largoPoli(t) / 2);
-    return { x: m.x, y: m.y, definido: false };
+    const vs = viasDeCano(p, id), t = k.tramos[i], n = t[t.length - 1];
+    if (vs.length >= 2) return [{ x: vs[0].x, y: vs[0].y, definido: true }, { x: vs[1].x, y: vs[1].y, definido: true }];
+    if (vs.length === 1) return [{ x: vs[0].x, y: vs[0].y, definido: true }, { x: (vs[0].x + n.x) / 2, y: (vs[0].y + n.y) / 2, definido: false }];
+    const L = largoPoli(t), a1 = puntoA(t, L / 3), a2 = puntoA(t, (2 * L) / 3);
+    return [{ x: a1.x, y: a1.y, definido: false }, { x: a2.x, y: a2.y, definido: false }];
   }
   return null;
 }
@@ -416,11 +424,11 @@ export function canos(p, derivados = []) {
     for (const m of manuales) { tramos.push(redondear(m.pts.map((q) => ({ x: q.x, y: q.y })))); claves.push(m.id); largo += largoPoli(m.pts); }
     // Punto medio: el usuario puede arrastrar un punto intermedio para curvar el caño (p.viasTramo[idDelCaño]).
     claves.forEach((id, i) => {
-      const v = (p.viasTramo || {})[id];
-      if (!v || tramos[i].length < 2) return;
+      const vs = viasDeCano(p, id);
+      if (!vs.length || tramos[i].length < 2) return;
       const t = tramos[i], a = t[0], n = t[t.length - 1];
       largo -= largoPoli(t);
-      tramos[i] = redondear([{ x: a.x, y: a.y }, { x: v.x, y: v.y }, { x: n.x, y: n.y }], 30);
+      tramos[i] = redondear([{ x: a.x, y: a.y }, ...vs.map((v) => ({ x: v.x, y: v.y })), { x: n.x, y: n.y }], 30);
       largo += largoPoli(tramos[i]);
     });
     const base = cableadoCircuito(c);
@@ -464,8 +472,8 @@ export function canos(p, derivados = []) {
   const seccional = (p.seccionales || [])[0];
   if (p.tablero && seccional) {
     const a = { x: p.tablero.x, y: p.tablero.y }, b = { x: seccional.x, y: seccional.y };
-    const va = (p.viasTramo || {}).alimentacion;
-    const t = va ? redondear([a, { x: va.x, y: va.y }, b], 30) : [a, b], L = largoPoli(t);
+    const vas = viasDeCano(p, 'alimentacion');
+    const t = vas.length ? redondear([a, ...vas.map((v) => ({ x: v.x, y: v.y })), b], 30) : [a, b], L = largoPoli(t);
     const d = cableadoAlimentacion(p), o = (p.cablesTramo || {}).alimentacion || {};
     const pos = puntoA(t, L / 2), ang0 = Math.atan2(b.y - a.y, b.x - a.x);
     const ang = Math.atan2(Math.sin(ang0 > Math.PI / 2 || ang0 <= -Math.PI / 2 ? ang0 + Math.PI : ang0), Math.cos(ang0 > Math.PI / 2 || ang0 <= -Math.PI / 2 ? ang0 + Math.PI : ang0));
