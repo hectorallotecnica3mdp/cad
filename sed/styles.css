@@ -1756,3 +1756,12 @@ h2 {
 .workbench-toolbar { padding: 4px 10px; min-height: 0; }
 .canvas-footer { padding: 3px 10px; min-height: 0; }
 .simulation-status { font-size: 11px; padding: 3px 9px; }
+
+.pat-bar { fill: #b87333; stroke: #7a4a1d; stroke-width: 1.5; }
+.pat-screw { fill: #e0b080; stroke: #7a4a1d; stroke-width: 1; }
+
+.pat-halo { fill: rgba(60, 170, 90, .12); stroke: #3fae5f; stroke-width: 1.5; stroke-dasharray: 5 3; }
+.pat-label { fill: #8fe3a2; font: 800 12px "Segoe UI", sans-serif; text-anchor: middle; letter-spacing: .6px; }
+.pat-num { fill: #8fe3a2; font: 700 8px "Segoe UI", sans-serif; }
+.panel-hinge { fill: #8d928c; stroke: #565b56; stroke-width: 1; }
+.panel-lock { fill: #6f746f; stroke: #3d413d; stroke-width: 1; }

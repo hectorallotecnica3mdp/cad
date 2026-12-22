@@ -18,6 +18,7 @@ const terminalNames = {
   heater: ["phase", "neutral", "earth"],
   socket: ["phase", "neutral", "earth"],
   earth: ["earth"],
+  patBar: ["rod", "earth1"],
 };
 
 export const plugTypes = ["stove", "airConditioner", "heater"];
@@ -376,15 +377,27 @@ function splitTerminalRef(terminalRef) {
   };
 }
 
+/** La barra de PAT tiene un borne por cada tierra que llega (earth1…earthN) y uno («rod») hacia la jabalina. */
+export function patBarTerminals(device) {
+  const n = Math.max(1, Math.floor(device?.terminalCount || 1));
+  return ["rod", ...Array.from({ length: n }, (_, i) => `earth${i + 1}`)];
+}
+
 export function validateTerminal(state, terminalRef) {
   const { deviceId, terminalName } = splitTerminalRef(terminalRef);
   const device = getDevice(state, deviceId);
-  if (!terminalNames[device.type].includes(terminalName)) {
+  const names = device.type === "patBar" ? patBarTerminals(device) : terminalNames[device.type];
+  if (!names.includes(terminalName)) {
     throw new RangeError(`Terminal desconocido: ${terminalRef}`);
   }
 }
 
 export function internalConnections(device) {
+  if (device.type === "patBar") {
+    // La barra es un solo conductor: todos sus bornes están unidos entre sí.
+    const t = patBarTerminals(device);
+    return t.slice(1).map((name, i) => [t[i], name]);
+  }
   if (device.type === "meter3" || ((device.type === "breaker4" || device.type === "differential4") && device.closed)) {
     return [...PHASES3.map((f) => [`phase${f}In`, `phase${f}Out`]), ["neutralIn", "neutralOut"]];
   }
@@ -770,7 +783,7 @@ export function connectTerminals(state, from, to, via = []) {
   const firstTerminal = splitTerminalRef(from).terminalName.toLowerCase();
   const secondTerminal = splitTerminalRef(to).terminalName.toLowerCase();
   const kind =
-    firstTerminal === "earth" || secondTerminal === "earth"
+    /^(earth|rod)/.test(firstTerminal) || /^(earth|rod)/.test(secondTerminal)
       ? "earth"
       : firstTerminal.includes("neutral") || secondTerminal.includes("neutral")
       ? "neutral"
@@ -894,8 +907,8 @@ export function resetProtections(state) {
   };
 }
 
-export function getTerminalNames(type) {
-  const names = terminalNames[type];
+export function getTerminalNames(type, device = null) {
+  const names = type === "patBar" && device ? patBarTerminals(device) : terminalNames[type];
   if (!names) {
     throw new RangeError(`Componente desconocido: ${type}`);
   }

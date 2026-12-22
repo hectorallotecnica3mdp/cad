@@ -22,7 +22,7 @@ import {
   toggleDevice,
   toggleWireCurve,
 } from "./simulator.js?v=14";
-import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=4";
+import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=11";
 import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=4";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
@@ -117,6 +117,12 @@ const geometry = {
     height: 85,
     terminals: { earth: { x: 40, y: 0 } },
   },
+  // Barra de puesta a tierra del tablero: a ella llegan todos los PE y de ella sale el conductor a la jabalina.
+  patBar: {
+    width: 120,
+    height: 46,
+    terminals: { earth: { x: 12, y: 46 } },
+  },
 };
 for (const type of ["stove", "airConditioner", "heater"]) {
   geometry[type] = {
@@ -195,6 +201,7 @@ const typeNames = {
   heater: "Caloventor",
   socket: "Tomacorriente 2P+T",
   earth: "Tierra de protección",
+  patBar: "Barra de puesta a tierra",
 };
 
 let state = cadImport ? buildStateFromCad(cadImport) : createInitialState();
@@ -288,7 +295,18 @@ function addText(parent, x, y, text, className, anchor = "middle") {
   );
 }
 
+/** Barra de PAT vertical: un borne por tierra, a la izquierda; el borne «rod» (a la jabalina) abajo a la derecha. */
+export function patBarLayout(device) {
+  const n = Math.max(1, device.terminalCount || 1);
+  const pitch = device.pitch || 18;
+  const height = 30 + n * pitch;
+  const terminals = { rod: { x: 26, y: height - 12 } };
+  for (let i = 0; i < n; i += 1) terminals[`earth${i + 1}`] = { x: 0, y: 22 + i * pitch };
+  return { width: 26, height, pitch, n, terminals };
+}
+
 function terminalOffsets(device) {
+  if (device.type === "patBar") return patBarLayout(device).terminals;
   const points = geometry[device.type].terminals;
   if (device.type !== "combination" || !device.flipped) return points;
   return {
@@ -352,6 +370,8 @@ function componentGroup(device, lampStates, loadStates = {}) {
     drawLamp(group, device, Boolean(lampStates[device.id]));
   } else if (device.type === "socket") {
     drawSocket(group, device);
+  } else if (device.type === "patBar") {
+    drawPatBar(group, device);
   } else if (device.type === "earth") {
     drawEarth(group, device);
   } else if (loadDefaults[device.type]) {
@@ -369,10 +389,34 @@ function componentGroup(device, lampStates, loadStates = {}) {
 
   function drawEarth(group, device) {
     addText(group, 40, -12, device.name, "device-label");
+    if (device.rod) {
+      // jabalina: varilla clavada en el suelo (línea de superficie con rayado) y su punta
+      addLine(group, 40, 0, 40, 26, "earth-symbol");
+      addLine(group, 10, 26, 70, 26, "earth-symbol");
+      [16, 28, 40, 52, 64].forEach((x) => addLine(group, x, 26, x - 8, 36, "earth-symbol"));
+      addLine(group, 40, 26, 40, 84, "earth-symbol");
+      addLine(group, 40, 84, 36, 76, "earth-symbol");
+      addLine(group, 40, 84, 44, 76, "earth-symbol");
+      return;
+    }
     addLine(group, 40, 0, 40, 36, "earth-symbol");
     addLine(group, 14, 36, 66, 36, "earth-symbol");
     addLine(group, 21, 47, 59, 47, "earth-symbol");
     addLine(group, 30, 58, 50, 58, "earth-symbol");
+  }
+
+  function drawPatBar(group, device) {
+    const L = patBarLayout(device);
+    addRect(group, -10, -26, L.width + 62, L.height + 38, "pat-halo", 8);
+    addText(group, 13, -12, "BARRA DE PAT", "pat-label");
+    addRect(group, 0, 0, L.width, L.height, "pat-bar", 4);
+    for (let i = 0; i < L.n; i += 1) {
+      const y = 22 + i * L.pitch;
+      addRect(group, 8, y - 4, 10, 8, "pat-screw", 4);
+      addText(group, L.width + 6, y + 3, String(i + 1), "pat-num", "start");
+    }
+    addRect(group, 8, L.height - 16, 10, 8, "pat-screw", 4);
+    addText(group, L.width + 6, L.height - 8, "↓ jabalina", "pat-num", "start");
   }
 
   function drawAppliance(group, device, isOn) {
@@ -428,56 +472,115 @@ function drawMeter3(group) {
   addLine(group, 130, 150, 130, 200, "device-detail");
 }
 
+/**
+ * Termomagnética (ITM) de riel DIN con aspecto real: cuerpo blanco con zonas de bornes más oscuras, entradas de cable,
+ * bornes de tornillo plateados, curva y corriente nominal impresas, poder de corte, y una maneta negra que une todos los polos.
+ * La maneta arriba = cerrado (indicador rojo, «I»); abajo = abierto (indicador verde, «O»).
+ */
+function drawMCB(group, { width, height, closed, xs, ys, top, bottom, rated, curve = "C", ariaPoles, diff = null }) {
+  const g = svgElement("g", {
+    class: "protection-illustration mcb",
+    role: "img",
+    "aria-label": `Termomagnética ${ariaPoles}, posición ${closed ? "cerrada" : "abierta"}`,
+  });
+  const fill = (el, value) => { el.setAttribute("style", `fill:${value}`); return el; };
+  const rect = (x, y, w, h, rx, style, className = "") => {
+    const el = svgElement("rect", { x, y, width: w, height: h, rx, class: className });
+    el.setAttribute("style", style);
+    g.append(el);
+    return el;
+  };
+  const line = (x1, y1, x2, y2, stroke, w = 1) => {
+    const el = svgElement("line", { x1, y1, x2, y2 });
+    el.setAttribute("style", `stroke:${stroke};stroke-width:${w}`);
+    g.append(el);
+  };
+  const text = (x, y, t, style, anchor = "middle") => {
+    const el = svgElement("text", { x, y, "text-anchor": anchor }, t);
+    el.setAttribute("style", style);
+    g.append(el);
+  };
+  // cuerpo y zonas de bornes
+  rect(0, 0, width, height, 6, "fill:url(#mcb-body);stroke:#b9bcb4;stroke-width:1.2", "breaker-case");
+  rect(1, 1, width - 2, 50, 5, "fill:url(#mcb-term);stroke:#aeb1a9;stroke-width:.8");
+  rect(1, height - 51, width - 2, 50, 5, "fill:url(#mcb-term);stroke:#aeb1a9;stroke-width:.8");
+  const poleW = width / xs.length;
+  xs.forEach((x, i) => {
+    rect(x - 10, 3, 20, 6, 2, "fill:#262928");           // entrada de cable (arriba)
+    rect(x - 10, height - 9, 20, 6, 2, "fill:#262928");  // entrada de cable (abajo)
+    if (i > 0) line(i * poleW, 52, i * poleW, height - 52, "#b5b8b0", 1);
+    if (i > 0) line(i * poleW + 1, 52, i * poleW + 1, height - 52, "#ffffff", .8);
+  });
+  for (const x of xs) {
+    for (const y of ys) {
+      const c = svgElement("circle", { cx: x, cy: y, r: 11 });
+      c.setAttribute("style", "fill:url(#mcb-screw);stroke:#4a514b;stroke-width:1.6");
+      g.append(c);
+      line(x - 6, y, x + 6, y, "#1d221f", 2.6);
+      line(x, y - 6, x, y + 6, "#1d221f", 2.6);
+    }
+  }
+  xs.forEach((x, i) => {
+    text(x, 45, top[i], "fill:#3d443f;font:700 7px 'Segoe UI',sans-serif");
+    text(x, height - 37, bottom[i], "fill:#3d443f;font:700 7px 'Segoe UI',sans-serif");
+  });
+  // impresiones y maneta
+  const cx = width / 2;
+  if (diff) {
+    text(cx, 82, diff.mA, "fill:#1f2326;font:800 24px 'Segoe UI',Arial,sans-serif");
+    rect(cx - 26, 90, 52, 15, 3, "fill:none;stroke:#2c3135;stroke-width:1.1");
+    text(cx, 101, `${diff.amps} A · AC`, "fill:#1f2326;font:700 9.5px 'Segoe UI',sans-serif");
+    text(cx, 117, "INTERRUPTOR DIFERENCIAL", "fill:#4a514c;font:600 6.3px 'Segoe UI',sans-serif");
+    text(cx, 126, "IEC 61008-1 · 230/400 V~", "fill:#4a514c;font:600 6.3px 'Segoe UI',sans-serif");
+    // botón de prueba azul
+    const bx = xs.length > 2 ? xs[xs.length - 2] : xs[xs.length - 1];
+    rect(bx - 15, 134, 30, 20, 4, "fill:#2d6fb5;stroke:#143b66;stroke-width:1.2");
+    text(bx, 148, "T", "fill:#fff;font:800 11px 'Segoe UI',sans-serif");
+    // maneta de un solo módulo (el primero)
+    const lw = poleW - 8;
+    rect(4, 158, lw + 4, 56, 5, "fill:#151718;stroke:#0b0c0d;stroke-width:1");
+    const hy = closed ? 160 : 186;
+    rect(6, hy, lw, 26, 4, "fill:url(#mcb-lever);stroke:#050606;stroke-width:1");
+    for (const dy of [5, 10, 15]) line(10, hy + dy, lw - 2, hy + dy, "#4b5054", 1);
+    rect(6 + lw / 2 - 9, hy + (closed ? 19 : 3), 18, 4, 1.5, closed ? "fill:#e0392f" : "fill:#2fb552");
+    text(lw / 2 + 6, 156, "I", "fill:#c23a30;font:700 8px 'Segoe UI',sans-serif");
+    text(lw / 2 + 6, 224, "O", "fill:#2a9d4b;font:700 8px 'Segoe UI',sans-serif");
+    // ventanilla indicadora
+    rect(width - 28, 170, 20, 12, 2, closed ? "fill:#e0392f;stroke:#222" : "fill:#2fb552;stroke:#222");
+    group.append(g);
+    return;
+  }
+  text(cx, 92, `${curve}${rated || ""}`, "fill:#1f2326;font:800 29px 'Segoe UI',Arial,sans-serif;letter-spacing:.5px");
+  rect(cx - 24, 100, 48, 15, 3, "fill:none;stroke:#2c3135;stroke-width:1.1");
+  text(cx, 111, "4500", "fill:#1f2326;font:700 10px 'Segoe UI',sans-serif");
+  text(cx, 127, `IEC 60898-1 · ${width > 150 ? "400" : "230"} V~`, "fill:#4a514c;font:600 6.3px 'Segoe UI',sans-serif");
+  rect(6, 134, width - 12, 62, 5, "fill:#151718;stroke:#0b0c0d;stroke-width:1");
+  const handleY = closed ? 138 : 166;
+  rect(9, handleY, width - 18, 26, 4, "fill:url(#mcb-lever);stroke:#050606;stroke-width:1");
+  for (const dy of [5, 10, 15]) line(16, handleY + dy, width - 16, handleY + dy, "#4b5054", 1);
+  rect(width / 2 - 11, handleY + (closed ? 19 : 3), 22, 4, 1.5, closed ? "fill:#e0392f" : "fill:#2fb552");
+  text(width - 12, 148, "I", "fill:#ff6a5e;font:700 8px 'Segoe UI',sans-serif");
+  text(width - 12, 192, "O", "fill:#52d777;font:700 8px 'Segoe UI',sans-serif");
+  group.append(g);
+}
+
 function drawProtection4(group, device, isDifferential) {
   const { width, height } = geometry[device.type];
   const closed = Boolean(device.closed);
   addText(group, width / 2, -9, device.name, "device-label");
-  const protection = svgElement("g", {
-    class: "protection-illustration",
-    role: "img",
-    "aria-label": `${isDifferential ? "Diferencial" : "Termomagnética"} tetrapolar, posición ${closed ? "cerrada" : "abierta"}`,
+  if (!isDifferential) {
+    drawMCB(group, {
+      width, height, closed, xs: [26, 78, 130, 182], ys: [23, 231], ariaPoles: "tetrapolar",
+      top: ["1", "3", "5", "N"], bottom: ["2", "4", "6", "N"], rated: ratedFromName(device.name),
+    });
+    addRect(group, width / 2 - 30, height + 1, 60, 14, `protection-state-bg${closed ? " is-closed" : ""}`, 7);
+    addText(group, width / 2, height + 11, closed ? "CERRADO" : "ABIERTO", `protection-state${closed ? " is-closed" : ""}`);
+    return;
+  }
+  drawMCB(group, {
+    width, height, closed, xs: [26, 78, 130, 182], ys: [23, 231], ariaPoles: "tetrapolar diferencial",
+    top: ["L1", "L2", "L3", "N"], bottom: ["L1", "L2", "L3", "N"], diff: diffInfo(device.name),
   });
-  addRect(protection, 0, 0, width, height, "breaker-case", 3);
-  addRect(protection, 3, 5, width - 6, 43, "breaker-window", 2);
-  addRect(protection, 3, height - 48, width - 6, 43, "breaker-window", 2);
-  const xs = [26, 78, 130, 182];
-  for (const x of xs) {
-    for (const y of [23, 231]) {
-      addCircle(protection, x, y, 11, "protection-screw");
-      addLine(protection, x - 6, y, x + 6, y, "protection-screw-slot");
-      addLine(protection, x, y - 6, x, y + 6, "protection-screw-slot");
-    }
-  }
-  const top = isDifferential ? ["L1", "L2", "L3", "N"] : ["1", "3", "5", "N"];
-  const bottom = isDifferential ? ["L1", "L2", "L3", "N"] : ["2", "4", "6", "N"];
-  xs.forEach((x, i) => {
-    addText(protection, x, 45, top[i], "breaker-marking");
-    addText(protection, x, height - 35, bottom[i], "breaker-marking");
-  });
-  addLine(protection, 3, 60, width - 3, 60, "breaker-seam");
-  addText(protection, width / 2, 78, isDifferential ? "DIFERENCIAL 4P" : "TERMOMAGNÉTICA 4P", "breaker-marking");
-  for (const x of [52, 104, 156]) addLine(protection, x, 60, x, height - 48, "breaker-seam");
-  if (isDifferential) {
-    addRect(protection, 78 - 16, 92, 33, 17, "breaker-link", 2);
-    addText(protection, 78, 104, "TEST", "protection-test-label");
-  }
-  for (const x of isDifferential ? [width - 30] : [width - 56, width - 30]) {
-    addRect(protection, x, 94, 19, 13, `protection-indicator${closed ? " is-closed" : ""}`, 1);
-  }
-  const handleY = closed ? 142 : 163;
-  if (isDifferential) {
-    // En el diferencial tetrapolar la maneta ocupa un solo módulo (el primero).
-    addRect(protection, 6, 138, 40, 52, "breaker-toggle-well", 3);
-    addRect(protection, 8, handleY, 36, 23, "breaker-handle", 3);
-    addLine(protection, 13, handleY + 5, 39, handleY + 5, "handle-highlight");
-    addText(protection, 26, handleY + 17, closed ? "I" : "O", "protection-test-label");
-  } else {
-    addRect(protection, 10, 138, width - 20, 52, "breaker-toggle-well", 3);
-    addRect(protection, 8, handleY, width - 16, 23, "breaker-handle", 3);
-    addLine(protection, 15, handleY + 5, width - 15, handleY + 5, "handle-highlight");
-    addText(protection, width / 2, handleY + 17, closed ? "I" : "O", "protection-test-label");
-  }
-  group.append(protection);
   addRect(group, width / 2 - 30, height + 1, 60, 14, `protection-state-bg${closed ? " is-closed" : ""}`, 7);
   addText(group, width / 2, height + 11, closed ? "CERRADO" : "ABIERTO", `protection-state${closed ? " is-closed" : ""}`);
 }
@@ -513,19 +616,24 @@ function drawPanel(parent) {
     "aria-label": "Tablero seccional con protecciones sobre riel DIN",
   });
   const cabinetWidth = state.layout?.panelWidth || 950;
-  addRect(group, 24, 24, cabinetWidth, 386, "panel-cabinet", 9);
-  addRect(group, 40, 45, cabinetWidth - 32, 345, "panel-backplate", 4);
-  addText(group, 60, 39, "TABLERO SECCIONAL", "panel-heading", "start");
+  const rows = state.layout?.panelRows || 1;
+  const extra = (rows - 1) * 340;
+  // Gabinete metálico con frente, bisagras y cerradura; fondo de montaje (placa) y una fila de riel DIN por cada hilera de protecciones.
+  addRect(group, 24, 24, cabinetWidth, 386 + extra, "panel-cabinet", 9);
+  addRect(group, 40, 45, cabinetWidth - 32, 345 + extra, "panel-backplate", 4);
+  addText(group, 60, 39, rows > 1 ? `TABLERO SECCIONAL · ${rows} FILAS DE RIEL` : "TABLERO SECCIONAL", "panel-heading", "start");
   addText(group, 60, 57, "PROTECCIONES · VISTA DIDÁCTICA", "panel-subtitle", "start");
-  addRect(group, 72, 195, cabinetWidth - 80, 24, "din-rail", 3);
-  for (let x = 82; x <= cabinetWidth - 24; x += 24) {
-    addRect(group, x, 204, 7, 5, "din-rail-hole", 2);
+  for (const y of [70, 160, 250 + extra]) addRect(group, 18, y, 8, 34, "panel-hinge", 2);
+  addRect(group, cabinetWidth + 20, 190 + extra / 2, 8, 44, "panel-lock", 3);
+  for (let r = 0; r < rows; r += 1) {
+    const dy = r * 340;
+    addRect(group, 72, 195 + dy, cabinetWidth - 80, 24, "din-rail", 3);
+    for (let x = 82; x <= cabinetWidth - 24; x += 24) addRect(group, x, 204 + dy, 7, 5, "din-rail-hole", 2);
+    addText(group, cabinetWidth + 10, 160 + dy, `RIEL ${r + 1}`, "panel-subtitle", "end");
+    addRect(group, 52, 370 + dy, cabinetWidth - 60, 15, "panel-wire-duct", 3);
+    for (let x = 66; x <= cabinetWidth - 30; x += 18) addLine(group, x, 373 + dy, x, 382 + dy, "panel-duct-slot");
   }
-  addRect(group, 52, 370, cabinetWidth - 60, 15, "panel-wire-duct", 3);
-  for (let x = 66; x <= cabinetWidth - 30; x += 18) {
-    addLine(group, x, 373, x, 382, "panel-duct-slot");
-  }
-  for (const [x, y] of [[34, 34], [cabinetWidth + 14, 34], [34, 400], [cabinetWidth + 14, 400]]) {
+  for (const [x, y] of [[34, 34], [cabinetWidth + 14, 34], [34, 400 + extra], [cabinetWidth + 14, 400 + extra]]) {
     addCircle(group, x, y, 3, "panel-fastener");
   }
   parent.append(group);
@@ -534,82 +642,45 @@ function drawPanel(parent) {
 function drawBreaker(group, device) {
   const { width, height } = geometry.breaker;
   addText(group, width / 2, -9, device.name, "device-label");
-  drawProtection(group, width, height, device.closed, false);
+  drawProtection(group, width, height, device.closed, false, ratedFromName(device.name));
 }
 
 function drawDifferential(group, device) {
   const { width, height } = geometry.differential;
   addText(group, width / 2, -9, device.name, "device-label");
+  group.__nombre = device.name;
   drawProtection(group, width, height, device.closed, true);
 }
 
-function drawProtection(group, width, height, closed, isDifferential) {
-  const protection = svgElement("g", {
-    class: "protection-illustration",
-    role: "img",
-    "aria-label": `${isDifferential ? "Diferencial" : "Termomagnética"} bipolar, posición ${closed ? "cerrada" : "abierta"}`,
+function diffInfo(name) {
+  const t = String(name || "");
+  const amps = (/(\d+)\s*A\b/.exec(t) || [])[1] || "25";
+  const ma = (/(\d+)\s*mA/.exec(t) || [])[1] || "30";
+  return { amps, mA: `${ma} mA` };
+}
+
+function ratedFromName(name) {
+  const m = /(\d+)\s*A\b/.exec(String(name || ""));
+  return m ? m[1] : "";
+}
+
+function drawProtection(group, width, height, closed, isDifferential, rated = "") {
+  if (!isDifferential) {
+    drawMCB(group, {
+      width, height, closed, xs: [26, 78], ys: [23, 231], ariaPoles: "bipolar",
+      top: ["1", "3"], bottom: ["2", "4"], rated,
+    });
+    addRect(group, width / 2 - 30, height + 1, 60, 14, `protection-state-bg${closed ? " is-closed" : ""}`, 7);
+    addText(group, width / 2, height + 11, closed ? "CERRADO" : "ABIERTO", `protection-state${closed ? " is-closed" : ""}`);
+    return;
+  }
+  drawMCB(group, {
+    width, height, closed, xs: [27, 87], ys: [19, 240], ariaPoles: "bipolar diferencial",
+    top: ["N", "1"], bottom: ["N", "2"], diff: diffInfo(group.__nombre || ""),
   });
-  addRect(protection, 0, 0, width, height, "breaker-case", 3);
-  addRect(protection, 3, 5, width - 6, 43, "breaker-window", 2);
-  addRect(protection, 3, height - 48, width - 6, 43, "breaker-window", 2);
-  const xs = isDifferential ? [27, 87] : [26, 78];
-  const ys = isDifferential ? [19, 240] : [23, 231];
-  for (const x of xs) {
-    for (const y of ys) {
-      addCircle(protection, x, y, 11, "protection-screw");
-      addLine(protection, x - 6, y, x + 6, y, "protection-screw-slot");
-      addLine(protection, x, y - 6, x, y + 6, "protection-screw-slot");
-    }
-  }
-  addText(protection, xs[0], 45, isDifferential ? "N" : "1", "breaker-marking");
-  addText(protection, xs[1], 45, isDifferential ? "1" : "3", "breaker-marking");
-  addText(protection, xs[0], height - 35, isDifferential ? "N" : "2", "breaker-marking");
-  addText(protection, xs[1], height - 35, isDifferential ? "2" : "4", "breaker-marking");
-  addLine(protection, 3, 60, width - 3, 60, "breaker-seam");
-  addText(protection, width / 2, 78, isDifferential ? "DIFERENCIAL" : "TERMOMAGNÉTICA", "breaker-marking");
-  // En el diferencial la maneta ocupa un solo módulo (el primero) y el botón TEST va en el otro.
-  const moduloAncho = width / 2;
-  if (isDifferential) {
-    addRect(protection, moduloAncho + (moduloAncho - 33) / 2, 92, 33, 17, "breaker-link", 2);
-    addText(protection, moduloAncho + moduloAncho / 2, 104, "TEST", "protection-test-label");
-  }
-  addLine(protection, width / 2, 60, width / 2, height - 48, "breaker-seam");
-  const indicatorXs = isDifferential ? [width - 30] : [17, width - 36];
-  for (const x of indicatorXs) {
-    addRect(protection, x, 94, 19, 13, `protection-indicator${closed ? " is-closed" : ""}`, 1);
-  }
-  const handleY = closed ? 142 : 163;
-  if (isDifferential) {
-    // maneta de un solo módulo
-    const bx = 6, bw = moduloAncho - 12;
-    addRect(protection, bx, 138, bw, 52, "breaker-toggle-well", 3);
-    addRect(protection, bx + 2, handleY, bw - 4, 23, "breaker-handle", 3);
-    addLine(protection, bx + 7, handleY + 5, bx + bw - 7, handleY + 5, "handle-highlight");
-    addText(protection, bx + bw / 2, handleY + 17, closed ? "I" : "O", "protection-test-label");
-  } else {
-    addRect(protection, 10, 138, width - 20, 52, "breaker-toggle-well", 3);
-    addLine(protection, width / 2, 138, width / 2, 190, "breaker-seam");
-    addRect(protection, 8, handleY, width - 16, 23, "breaker-handle", 3);
-    addLine(protection, 15, handleY + 5, width - 15, handleY + 5, "handle-highlight");
-    addText(protection, width / 2, handleY + 17, closed ? "I" : "O", "protection-test-label");
-  }
-  group.append(protection);
-  addRect(
-    group,
-    width / 2 - 30,
-    height + 1,
-    60,
-    14,
-    `protection-state-bg${closed ? " is-closed" : ""}`,
-    7,
-  );
-  addText(
-    group,
-    width / 2,
-    height + 11,
-    closed ? "CERRADO" : "ABIERTO",
-    `protection-state${closed ? " is-closed" : ""}`,
-  );
+  addRect(group, width / 2 - 30, height + 1, 60, 14, `protection-state-bg${closed ? " is-closed" : ""}`, 7);
+  addText(group, width / 2, height + 11, closed ? "CERRADO" : "ABIERTO", `protection-state${closed ? " is-closed" : ""}`);
+  return;
 }
 
 function drawWallSwitch(group, device) {
@@ -731,7 +802,7 @@ function terminalLabelPosition(point, terminalName, device) {
 
 function drawTerminals(group, device) {
   const points = terminalOffsets(device);
-  for (const terminalName of getTerminalNames(device.type)) {
+  for (const terminalName of getTerminalNames(device.type, device)) {
     const point = points[terminalName];
     const reference = terminalReference(device.id, terminalName);
     const circle = svgElement("circle", {
@@ -1107,7 +1178,7 @@ function contactAtPoint(point) {
   let closest = null;
   let distance = 18;
   for (const device of state.devices) {
-    for (const terminalName of getTerminalNames(device.type)) {
+    for (const terminalName of getTerminalNames(device.type, device)) {
       const point = terminalPoint(device, terminalName);
       const screen = screenPoint(point.x, point.y);
       const current = Math.hypot(target.x - screen.x, target.y - screen.y);

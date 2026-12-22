@@ -17,8 +17,12 @@ const SWITCH_TYPES = new Set(["interruptor", "combinacion"]);
 
 const BREAKER_X0 = 460;
 const BREAKER_STEP = 130;
-const ROW_X0 = 200;
-const ROWS_Y0 = 790;
+const ROW_X0_MIN = 200;
+const ROWS_Y0_BASE = 880;
+const ROW_STEP = 340; // alto de una fila de riel DIN del tablero
+const RAIL_MAX = 8; // protecciones por fila de riel
+// Barra de PAT (bajo el tablero, a la izquierda) y jabalina: los PE de las tomas suben por el carril de tierra hasta la barra.
+const PAT_Y = 440;
 const WRAP_X = 1700; // ancho máximo de una fila antes de partirla en otra banda
 const MIN_WIDTH = 1400;
 
@@ -174,40 +178,65 @@ export function buildStateFromCad(descriptor) {
   const circuitos = (descriptor.circuitos || []).filter((c) => (c.puntos || []).length > 0);
   const n = circuitos.length;
   const circuits = [];
-  const step = n > 1 ? Math.min(6, 32 / n) : 6;
-  let rowY = ROWS_Y0;
+  // Filas de riel: hasta 8 protecciones por fila; en tableros grandes, dos o tres filas.
+  const nRows = n <= RAIL_MAX ? 1 : n <= RAIL_MAX * 2 ? 2 : 3;
+  const perRail = Math.max(1, Math.ceil(n / nRows));
+  const step = perRail > 1 ? Math.min(6, 32 / perRail) : 6;
+  const extra = (nRows - 1) * ROW_STEP;
+  let rowY = ROWS_Y0_BASE + extra;
   let maxX = 0;
 
+  // Barra de PAT: un borne por cada toma (cada tierra llega a su propio borne) y un borne hacia la jabalina.
+  const isSocketItem = (p) => !SWITCH_TYPES.has(p.tipo) && p.tipo !== "luz" && p.tipo !== "aplique";
+  const nPE = Math.max(1, circuitos.filter((c) => c.tipo !== "IUG").reduce((t, c) => t + c.puntos.filter(isSocketItem).length, 0));
+  const lanePitch = Math.max(2, Math.min(6, Math.floor(96 / nPE)));
+  const barX = 34 + lanePitch * nPE + 12;
+  const pitch = Math.max(11, Math.min(18, Math.floor(240 / nPE)));
+  const barH = 30 + nPE * pitch;
+  const gx0 = barX + 26 + 70; // carriles verticales de fase/neutro: a la derecha de la barra y de la jabalina
+  const gxStep = Math.min(12, 200 / Math.max(n, 1));
+  const ROW_X0 = Math.max(ROW_X0_MIN, Math.round(gx0 + gxStep * n + 30));
+  const rodX = barX - 4;
+  const rodY = 780 + extra;
+  devices.push({ id: "patbar", type: "patBar", name: "BARRA DE PAT", x: barX, y: PAT_Y, circuitId: "general", terminalCount: nPE, pitch });
+  devices.push({ id: "jabalina", type: "earth", rod: true, name: "Jabalina", x: rodX, y: rodY, circuitId: "general" });
+  wire("patbar:rod", "jabalina:earth", "general", "earth",
+    [{ x: barX + 36, y: PAT_Y + barH - 12 }, { x: barX + 36, y: rodY - 7 }, { x: rodX + 40, y: rodY - 7 }]);
+  let peIndex = 0; // cada toma toma su borne (y su carril) de la barra de PAT, de izquierda a derecha y de arriba abajo
+
   circuitos.forEach((c, k) => {
-    const bx = breakerX0 + BREAKER_STEP * k;
+    const rail = Math.floor(k / perRail);
+    const col = k % perRail;
+    const bx = breakerX0 + BREAKER_STEP * col;
+    const by = 420 + rail * ROW_STEP;
     const fase = PHASE_IDS.includes(c.fase) ? c.fase : PHASE_IDS[k % 3];
     const breakerId = `breaker-${c.id}`;
     const label = `${c.nombre || c.tipo} · ${c.proteccion || "?"} A`;
     const name = tri ? `${c.tipo} · ${c.proteccion || "?"} A · ${fase}` : label.length > 16 ? `${c.tipo} · ${c.proteccion} A` : label;
-    devices.push({ id: breakerId, type: "breaker", name, x: bx, y: 420, closed: true, circuitId: c.id });
+    devices.push({ id: breakerId, type: "breaker", name, x: bx, y: by, closed: true, circuitId: c.id });
 
     // Alimentación desde el diferencial: sube por la izquierda de cada protección.
     if (tri) {
       // La fase sale del diferencial tetrapolar (R, S o T) y el neutro del cuarto polo.
-      const feed = 680 + k * Math.min(4, 30 / n);
+      const feed = 680 + rail * ROW_STEP + col * Math.min(4, 30 / perRail);
       const fx = TRI.differential.x + POLE_X[PHASE_IDS.indexOf(fase)];
       const nx = TRI.differential.x + POLE_X[3];
       wire(`differential:phase${fase}Out`, `${breakerId}:phaseIn`, "general", KIND_BY_POLE[PHASE_IDS.indexOf(fase)],
-        [{ x: fx, y: feed }, { x: bx - 20, y: feed }, { x: bx - 20, y: 398 }, { x: bx + 26, y: 398 }]);
+        [{ x: fx, y: feed }, { x: bx - 20, y: feed }, { x: bx - 20, y: by - 22 }, { x: bx + 26, y: by - 22 }]);
       wire("differential:neutralOut", `${breakerId}:neutralIn`, "general", "neutral",
-        [{ x: nx, y: feed + 2 }, { x: bx - 8, y: feed + 2 }, { x: bx - 8, y: 389 }, { x: bx + 78, y: 389 }]);
+        [{ x: nx, y: feed + 2 }, { x: bx - 8, y: feed + 2 }, { x: bx - 8, y: by - 31 }, { x: bx + 78, y: by - 31 }]);
     } else {
-      const feed = 680 + k * 4;
+      const feed = 680 + rail * ROW_STEP + col * 4;
       wire("differential:phaseOut", `${breakerId}:phaseIn`, "general", "phase",
-        [{ x: 405, y: feed }, { x: bx - 20, y: feed }, { x: bx - 20, y: 398 }, { x: bx + 26, y: 398 }]);
+        [{ x: 405, y: feed }, { x: bx - 20, y: feed }, { x: bx - 20, y: by - 22 }, { x: bx + 26, y: by - 22 }]);
       wire("differential:neutralOut", `${breakerId}:neutralIn`, "general", "neutral",
-        [{ x: 345, y: feed + 2 }, { x: bx - 8, y: feed + 2 }, { x: bx - 8, y: 389 }, { x: bx + 78, y: 389 }]);
+        [{ x: 345, y: feed + 2 }, { x: bx - 8, y: feed + 2 }, { x: bx - 8, y: by - 31 }, { x: bx + 78, y: by - 31 }]);
     }
 
-    const laneP = 712 + k * step;
+    const laneP = 712 + rail * ROW_STEP + col * step;
     const laneN = laneP + step / 2;
-    const gxP = 70 + 12 * k;
-    const gxN = gxP + 6;
+    const gxP = gx0 + gxStep * k;
+    const gxN = gxP + gxStep / 2;
     const out = { p: { x: bx + 26 }, n: { x: bx + 78 } };
 
     const circuit = { id: c.id, name: c.nombre || c.tipo, tipo: c.tipo, breakerId, lampIds: [], ...(tri ? { fase } : {}) };
@@ -292,26 +321,23 @@ export function buildStateFromCad(descriptor) {
       height = (banda + 1) * 270 - 10;
     } else {
       const perRow = 8;
-      const items = pts.filter((p) => !SWITCH_TYPES.has(p.tipo) && p.tipo !== "luz" && p.tipo !== "aplique");
-      const slot = c.tipo === "TUE" ? 330 : 140;
+      const items = pts.filter(isSocketItem);
+      const slot = c.tipo === "TUE" ? 330 : 160;
       const rows = Math.max(1, Math.ceil(items.length / (c.tipo === "TUE" ? 4 : perRow)));
       const perThis = Math.ceil(items.length / rows) || 1;
       for (let r = 0; r < rows; r += 1) {
         const Y = rowY + r * 270;
         const chunk = items.slice(r * perThis, (r + 1) * perThis);
-        const earthId = `earth-${c.id}-${r}`;
-        const earthX = ROW_X0 + chunk.length * slot + 20;
-        devices.push({ id: earthId, type: "earth", name: "Tierra", x: earthX, y: Y + 225, circuitId: c.id });
         chunk.forEach((p, i) => {
           const sx = ROW_X0 + i * slot + (c.tipo === "TUE" ? 170 : 0);
           const sy = Y + 50;
           const sid = `socket-${c.id}-${r}-${i}`;
-          devices.push({ id: sid, type: "socket", name: p.nombre || (p.tipo === "toma2" ? "Toma doble" : "Toma"), x: sx, y: sy, circuitId: c.id });
+          devices.push({ id: sid, type: "socket", name: p.nombre || (c.tipo === "TUE" ? (p.tipo === "toma2" ? "Toma doble" : "Toma") : conNumero(p.ambiente ? `Toma ${p.ambiente}` : (p.tipo === "toma2" ? "Toma doble" : "Toma"), p.num)), x: sx, y: sy, circuitId: c.id });
           if (c.tipo === "TUE") {
             const type = p.tipo === "cocina" ? "stove" : p.tipo === "aire" ? "airConditioner" : "heater";
             const ax = sx - 170;
             devices.push({
-              id: `load-${c.id}-${r}-${i}`, type, name: loadDefaults[type].name, x: ax, y: sy,
+              id: `load-${c.id}-${r}-${i}`, type, name: p.ambiente ? `${loadDefaults[type].name} ${p.ambiente}` : loadDefaults[type].name, x: ax, y: sy,
               powerW: p.va || loadDefaults[type].powerW, circuitId: c.id,
               plug: { x: sx + 55, y: sy + 35, socketId: sid },
             });
@@ -321,11 +347,14 @@ export function buildStateFromCad(descriptor) {
             [{ x: out.p.x, y: laneP }, { x: gxP, y: laneP }, { x: gxP, y: yp }, { x: sx + 15, y: yp }]);
           wire(`${breakerId}:neutralOut`, `${sid}:neutral`, c.id, "neutral",
             [{ x: out.n.x, y: laneN }, { x: gxN, y: laneN }, { x: gxN, y: yn }, { x: sx + 95, y: yn }]);
-          wire(`${sid}:earth`, `${earthId}:earth`, c.id, "earth",
-            [{ x: sx + 55, y: ye }, { x: earthX + 40, y: ye }]);
+          // El PE de cada toma sube por su propio carril hasta su borne de la barra de PAT.
+          peIndex += 1;
+          const laneX = 34 + lanePitch * (peIndex - 1);
+          const yT = PAT_Y + 22 + (peIndex - 1) * pitch;
+          wire(`${sid}:earth`, `patbar:earth${peIndex}`, c.id, "earth",
+            [{ x: sx + 55, y: ye }, { x: laneX, y: ye }, { x: laneX, y: yT }]);
           maxX = Math.max(maxX, sx + 130);
         });
-        maxX = Math.max(maxX, earthX + 100);
       }
       height = rows * 270 - 10;
     }
@@ -339,11 +368,13 @@ export function buildStateFromCad(descriptor) {
       if (c && w.kind === "phase") w.kind = KIND_BY_POLE[PHASE_IDS.indexOf(c.fase)];
     });
   }
-  const lastBreakerEnd = breakerX0 + BREAKER_STEP * Math.max(n - 1, 0) + 104;
+  const lastBreakerEnd = breakerX0 + BREAKER_STEP * Math.max(perRail - 1, 0) + 104;
   const panelWidth = Math.max(950, lastBreakerEnd + 60 - 24);
   const layout = {
     tri,
     panelWidth,
+    panelRows: nRows,
+    perRail,
     width: Math.max(MIN_WIDTH, maxX + 80, panelWidth + 60, ...devices.map((d) => d.x + 200)),
     height: Math.max(1440, rowY + 40),
   };

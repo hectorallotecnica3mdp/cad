@@ -37,6 +37,19 @@ export function descriptorSED(p, derivados = []) {
       ...(cuadro.trifasico && fila?.fase ? { fase: fila.fase } : {}), puntos,
     });
   }
+  // Tomas y artefactos: nombre del ambiente; las tomas, además, un número correlativo dentro de cada ambiente (de arriba a abajo y de izquierda a derecha).
+  const todas = [];
+  for (const c of circuitos) for (const q of c.puntos) {
+    if (!['toma1', 'toma2', 'aire', 'cocina'].includes(q.tipo)) continue;
+    const a = ambienteDe(q, derivados);
+    const nombre = a && (a.nombre || (a.tipo ? nombreAmbiente(a.tipo) : ''));
+    if (nombre) { q.ambiente = nombre; todas.push(q); }
+  }
+  const cuenta = new Map();
+  for (const q of todas.filter((z) => z.tipo.startsWith('toma')).sort((a, b) => a.y - b.y || a.x - b.x)) {
+    cuenta.set(q.ambiente, (cuenta.get(q.ambiente) || 0) + 1);
+    q.num = String(cuenta.get(q.ambiente));
+  }
   // v2: agrega el tipo de instalación y los calibres del general y el diferencial (SED arma el tablero tetrapolar).
   return {
     v: 2, nombre: p.nombre || 'Proyecto', sistema: cuadro.trifasico ? 'tri' : 'mono',

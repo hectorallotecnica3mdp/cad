@@ -14,7 +14,7 @@ const PHASE_ANGLES = [0, (-2 * Math.PI) / 3, (2 * Math.PI) / 3];
 function network(state, excludedWireId = null) {
   const parent = new Map();
   for (const device of state.devices) {
-    for (const terminal of getTerminalNames(device.type)) {
+    for (const terminal of getTerminalNames(device.type, device)) {
       const ref = `${device.id}:${terminal}`;
       parent.set(ref, ref);
     }
