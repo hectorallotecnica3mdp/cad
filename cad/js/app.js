@@ -1229,11 +1229,18 @@ window.addEventListener('afterprint', () => { $('#printArea').innerHTML = ''; })
 const vistaEDT = montarEDT({ modelo, descargar });
 
 // ---------- ciclo de vida ----------
+// Dentro del sitio con pestañas, Deshacer/Rehacer viven arriba junto a las pestañas (siempre visibles) y la vista Plano/EDT se elige con las pestañas.
+const embebido = window.parent !== window;
+if (embebido) document.body.classList.add('embebido');
+function avisarHistorial() {
+  if (embebido) window.parent.postMessage({ tipo: 'historial-estado', deshacer: modelo.puedeDeshacer(), rehacer: modelo.puedeRehacer() }, location.origin);
+}
 let revT;
 modelo.suscribir((razon) => {
   if (razon === 'reemplazo') { S.sel = null; }
   $('#btnUndo').disabled = !modelo.puedeDeshacer();
   $('#btnRedo').disabled = !modelo.puedeRehacer();
+  avisarHistorial();
   if (document.activeElement !== $('#nombre')) $('#nombre').value = P().nombre || '';
   clearTimeout(revT);
   revT = setTimeout(actualizarBadge, 120);
@@ -1299,6 +1306,20 @@ cinta = montarCinta({
 window.__cad = { modelo, S, encuadrar, setTool, prepararImpresion, abrirMaestro, abrirCuadro, ejecutarAccion, GRADOS, TIPOS_CIRCUITO };
 
 // Dentro del sitio con pestañas, SED se abre en su pestaña; solo si el CAD se usa suelto se abre en otra ventana.
+// El contenedor pide el proyecto actual cada vez que se entra a la pestaña SED.
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.source !== window.parent || window.parent === window) return;
+  if (e.data && e.data.tipo === 'historial') {
+    if (e.data.accion === 'deshacer') modelo.deshacer(); else if (e.data.accion === 'rehacer') modelo.rehacer();
+    return;
+  }
+  if (e.data && e.data.tipo === 'pedir-historial') { avisarHistorial(); return; }
+  if (!e.data || e.data.tipo !== 'pedir-sed') return;
+  const u = urlSED(P(), modelo.derivados);
+  if (u) window.parent.postMessage({ tipo: 'abrir-sed', hash: new URL(u).hash, auto: true }, location.origin);
+  else window.parent.postMessage({ tipo: 'sin-sed' }, location.origin);
+});
+
 function abrirEnSED(u) {
   if (window.parent !== window) window.parent.postMessage({ tipo: 'abrir-sed', hash: new URL(u).hash }, location.origin);
   else window.open(u, '_blank', 'noopener');

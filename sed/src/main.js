@@ -22,7 +22,7 @@ import {
   toggleDevice,
   toggleWireCurve,
 } from "./simulator.js?v=14";
-import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=2";
+import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=4";
 import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=4";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
@@ -1978,5 +1978,9 @@ if (cadImport) {
   elements.svg.setAttribute("viewBox", `0 0 ${schematicDimensions.width} ${schematicDimensions.height}`);
   const crumb = document.getElementById('crumbProyecto');
   if (crumb) crumb.textContent = 'Proyecto CAD: ' + (cadImport.nombre || 'sin nombre');
+  const nCirc = Array.isArray(cadImport.circuitos) ? cadImport.circuitos.length : 0;
+  const tit = document.getElementById('canvasTitulo'), cc = document.getElementById('canvasCircuitos');
+  if (tit) tit.textContent = (cadImport.nombre || 'PROYECTO DEL CAD').toUpperCase();
+  if (cc) cc.textContent = `${nCirc} circuito${nCirc === 1 ? '' : 's'}`;
   if (state.meta?.avisos?.length) setHint(state.meta.avisos.join(' '));
 }

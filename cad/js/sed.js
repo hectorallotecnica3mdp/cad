@@ -1,6 +1,7 @@
 // Puente CAD -> SED (simulador de tablero). Lógica pura.
 import { cuadroDeCargas } from './loads.js';
-import { analizarIluminacion } from './plano.js';
+import { analizarIluminacion, ambienteDe } from './plano.js';
+import { nombreAmbiente } from './rules.js';
 
 export const URL_SED = 'https://tecnica3mardel.github.io/SED/';
 const TIPOS_SED = ['luz', 'aplique', 'interruptor', 'combinacion', 'toma1', 'toma2', 'aire', 'cocina'];
@@ -21,6 +22,13 @@ export function descriptorSED(p, derivados = []) {
     for (const q of puntos) {
       const llave = ilum.llaves.get(q.id), luz = ilum.luces.get(q.id);
       if (llave) { q.comanda = llave.luces; q.num = llave.num; } else if (luz && luz.num) q.num = luz.num;
+      // Nombre del ambiente (el SED nombra «Living-comedor 3»): la luz usa el suyo; la llave, el de la primera luz que enciende.
+      if (llave || luz) {
+        const ref = llave ? p.puntos.find((z) => z.id === llave.luces[0]) || q : q;
+        const a = ambienteDe(ref, derivados);
+        const nombre = a && (a.nombre || (a.tipo ? nombreAmbiente(a.tipo) : ''));
+        if (nombre) q.ambiente = nombre;
+      }
     }
     if (!puntos.length) continue;
     const fila = filas.find((f) => f.id === c.id);

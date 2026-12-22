@@ -308,3 +308,7 @@ body.vista-edt #subbarra:has([data-herr], [data-capa], [data-zoom]) { display: n
 #dlgManual .manual-barra{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 #dlgManual .manual-barra h2{flex:1;margin:0;font-size:1.05rem}
 #dlgManual iframe{flex:1;width:100%;border:1px solid var(--borde,#444);border-radius:6px;background:#fff}
+
+/* Dentro del sitio con pestañas: la vista (Plano/EDT) se elige arriba y Deshacer/Rehacer están junto a las pestañas */
+body.embebido #selVista, body.embebido #btnUndo, body.embebido #btnRedo,
+body.embebido #fila > .qsep:nth-of-type(1), body.embebido #fila > .qsep:nth-of-type(2) { display: none !important; }

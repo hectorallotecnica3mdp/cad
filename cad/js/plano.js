@@ -570,8 +570,9 @@ function simboloBase(tipo) {
     case 'luz':
       return [{ t: 'circle', x: 0, y: 0, r: 10 }, { t: 'line', x1: -7, y1: -7, x2: 7, y2: 7 }, { t: 'line', x1: -7, y1: 7, x2: 7, y2: -7 }];
     case 'aplique':
-      // aplique de pared: lámpara con la pared marcada debajo
-      return [{ t: 'circle', x: 0, y: -2, r: 8 }, { t: 'line', x1: -13, y1: 9, x2: 13, y2: 9 }, { t: 'line', x1: 0, y1: -10, x2: 0, y2: 6 }, { t: 'line', x1: -8, y1: -2, x2: 8, y2: -2 }];
+      // aplique de pared (IRAM 2010): lámpara (círculo con cruz) unida por un trazo a una marca perpendicular que representa la pared (abajo)
+      return [{ t: 'circle', x: 0, y: -4, r: 8 }, { t: 'line', x1: -5.7, y1: -9.7, x2: 5.7, y2: 1.7 }, { t: 'line', x1: -5.7, y1: 1.7, x2: 5.7, y2: -9.7 },
+        { t: 'line', x1: 0, y1: 4, x2: 0, y2: 13 }, { t: 'line', x1: -8, y1: 13, x2: 8, y2: 13 }];
     case 'interruptor':
       return [{ t: 'circle', x: 0, y: 0, r: 5 }, { t: 'line', x1: 4, y1: -4, x2: 15, y2: -15 }, { t: 'line', x1: 15, y1: -15, x2: 20, y2: -12 }];
     case 'combinacion':

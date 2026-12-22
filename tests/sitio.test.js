@@ -48,3 +48,12 @@ test('el CAD, dentro del sitio, avisa al contenedor en lugar de abrir otra venta
   assert.match(app, /window\.parent\.postMessage\(\{ tipo: 'abrir-sed'/);
   assert.doesNotMatch(fs.readFileSync(path.join(raiz, 'cad/index.html'), 'utf8'), /serviceWorker/);
 });
+
+test('el contenedor pide el proyecto al CAD al entrar a SED y el CAD responde con su hash', async () => {
+  const { readFileSync } = await import('node:fs');
+  const shell = readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../cad/js/app.js', import.meta.url), 'utf8');
+  assert.match(shell, /tipo: 'pedir-sed'/);
+  assert.match(app, /tipo !== 'pedir-sed'/);
+  assert.match(app, /auto: true/);
+});

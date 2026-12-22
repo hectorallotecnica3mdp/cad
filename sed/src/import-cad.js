@@ -4,7 +4,7 @@
 // Formato de entrada (descriptor v1):
 //   { v: 1, nombre: "Casa", circuitos: [
 //       { id, nombre, tipo: "IUG"|"TUG"|"TUE", proteccion: 16,
-//         puntos: [{ id, tipo: "luz"|"aplique"|"interruptor"|"combinacion"|"toma1"|"toma2"|"aire"|"cocina", x, y, nombre?, num? }] } ] }
+//         puntos: [{ id, tipo: "luz"|"aplique"|"interruptor"|"combinacion"|"toma1"|"toma2"|"aire"|"cocina", x, y, nombre?, num?, ambiente? }] } ] }
 // Descriptor v2 (opcional): { v: 2, sistema: "mono"|"tri", general: 40, diferencial: 63,
 //   circuitos: [{ ..., fase: "R"|"S"|"T" }] }. Con sistema "tri" se arma un tablero trifásico:
 //   alimentación 3F+N, medidor trifásico, interruptor principal, general y diferencial tetrapolares, y cada
@@ -53,6 +53,8 @@ export function readCadFromHash(hash) {
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /** El número chico del CAD (mismo en la llave y en la luz que enciende) se agrega al nombre. */
 const conNumero = (nombre, num) => (num ? `${nombre} ${num}` : nombre);
+/** Con ambiente: «Llave Living-comedor 3» / «Living-comedor 3»; sin ambiente se mantiene el nombre genérico. */
+const conAmbiente = (generico, amb, num, prefijo = "") => conNumero(amb ? `${prefijo}${amb}` : generico, num);
 
 // ---- Base trifásica (alimentación 3F+N → medidor → principal 4P → general 4P → diferencial 4P) ----
 const PHASE_IDS = ["R", "S", "T"];
@@ -233,13 +235,13 @@ export function buildStateFromCad(descriptor) {
           const isCombo = m >= 2;
           const id = `sw-${c.id}-${gi}-${j}`;
           if (!isCombo) {
-            devices.push({ id, type: "simple", name: conNumero("Llave simple", sw.num), x: sx, y: ys, closed: false, circuitId: c.id });
+            devices.push({ id, type: "simple", name: conAmbiente("Llave simple", sw.ambiente, sw.num, "Llave "), x: sx, y: ys, closed: false, circuitId: c.id });
           } else if (j === 0) {
-            devices.push({ id, type: "combination", name: conNumero("Combinación A", sw.num), x: sx, y: ys, position: false, circuitId: c.id });
+            devices.push({ id, type: "combination", name: (sw.ambiente ? `${conNumero(sw.ambiente, sw.num)} A` : conNumero("Combinación A", sw.num)), x: sx, y: ys, position: false, circuitId: c.id });
           } else if (j === m - 1) {
-            devices.push({ id, type: "combination", name: conNumero("Combinación B", sw.num), x: sx, y: ys, position: false, flipped: true, circuitId: c.id });
+            devices.push({ id, type: "combination", name: (sw.ambiente ? `${conNumero(sw.ambiente, sw.num)} B` : conNumero("Combinación B", sw.num)), x: sx, y: ys, position: false, flipped: true, circuitId: c.id });
           } else {
-            devices.push({ id, type: "cross", name: conNumero("Llave de cruz", sw.num), x: sx, y: ys, position: false, circuitId: c.id });
+            devices.push({ id, type: "cross", name: conAmbiente("Llave de cruz", sw.ambiente, sw.num, "Cruz "), x: sx, y: ys, position: false, circuitId: c.id });
           }
           chain.push({ id, x: sx });
         });
@@ -247,7 +249,7 @@ export function buildStateFromCad(descriptor) {
         const lampList = g.lamps.map((l, li) => {
           const lx = lampX0 + li * 130;
           const id = `lamp-${c.id}-${gi}-${li}`;
-          devices.push({ id, type: "lamp", name: conNumero(l.nombre || (l.tipo === "aplique" ? "Aplique" : "Luz"), l.num), x: lx, y: yl, powerW: loadDefaults.lamp.powerW, circuitId: c.id });
+          devices.push({ id, type: "lamp", name: l.nombre ? conNumero(l.nombre, l.num) : conAmbiente(l.tipo === "aplique" ? "Aplique" : "Luz", l.ambiente, l.num, l.tipo === "aplique" ? "Aplique " : ""), x: lx, y: yl, powerW: loadDefaults.lamp.powerW, circuitId: c.id });
           circuit.lampIds.push(id);
           return { id, x: lx };
         });

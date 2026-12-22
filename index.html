@@ -17,11 +17,17 @@
     html, body { height: 100%; margin: 0; background: var(--bg); color: var(--txt); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
     body { display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0); padding-bottom: env(safe-area-inset-bottom, 0); }
     header { flex: 0 0 auto; display: flex; align-items: stretch; gap: 4px; padding: 0 8px; height: 34px; background: var(--bg2); border-bottom: 1px solid var(--line); }
-    [role=tablist] { display: flex; gap: 4px; align-items: stretch; flex: 1 1 auto; min-width: 0; }
+    [role=tablist] { display: flex; gap: 4px; align-items: stretch; flex: 0 1 auto; min-width: 0; }
     [role=tab] { display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--mut); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     [role=tab]:hover { color: var(--txt); }
     [role=tab][aria-selected=true] { color: var(--acc); border-bottom-color: var(--acc); }
     [role=tab]:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+    #historial { display: flex; align-items: center; gap: 2px; margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--line); }
+    #historial button { width: 30px; height: 26px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--txt); cursor: pointer; padding: 0; }
+    #historial button:hover:not(:disabled) { background: var(--line); }
+    #historial button:disabled { opacity: .35; cursor: default; }
+    #historial svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #historial[hidden] { display: none; }
     #btnInstalar { align-self: center; padding: 5px 10px; border: 1px solid var(--acc); border-radius: 8px; background: none; color: var(--acc); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     #btnInstalar[hidden] { display: none; }
     #marcos { position: relative; flex: 1 1 auto; min-height: 0; }
@@ -36,8 +42,12 @@
       <button role="tab" id="tabCad" aria-selected="true" aria-controls="marcoCad">📐 CAD<span class="largo">&nbsp;eléctrico</span></button>
       <button role="tab" id="tabSed" aria-selected="false" aria-controls="marcoSed" tabindex="-1">⚡ SED<span class="largo">&nbsp;· Simulador</span></button>
       <button role="tab" id="tabEdt" aria-selected="false" aria-controls="marcoCad" tabindex="-1">🔌 EDT<span class="largo">&nbsp;· Esquema de tablero</span></button>
-      
     </div>
+    <div id="historial" role="group" aria-label="Historial">
+      <button id="btnDeshacer" type="button" disabled aria-label="Deshacer" title="Deshacer (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8L4 13l5 5"/><path d="M4 13h9a6 6 0 0 1 6 6v1"/></svg></button>
+      <button id="btnRehacer" type="button" disabled aria-label="Rehacer" title="Rehacer (Ctrl+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8l5 5-5 5"/><path d="M20 13h-9a6 6 0 0 0-6 6v1"/></svg></button>
+    </div>
+    <div style="flex:1 1 0"></div>
     <button id="btnInstalar" hidden>📲 Instalar</button>
   </header>
   <main id="marcos">
