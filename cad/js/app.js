@@ -1,5 +1,6 @@
 // Aplicación: interacción, herramientas, diálogos y exportaciones.
 import { Modelo, proyectoEjemplo, nuevoProyecto, uid } from './model.js';
+import { ejemploCasa } from './ejemplo-casa.js';
 import { dist, wallLength, nearestWall, projectOnSegment, bbox, TOL } from './geometry.js';
 import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito, cableadoAlimentacion, puntosCurvaCano, numerosDePuntos } from './plano.js';
 import { CATALOGO_MUEBLES, mueblePorId } from './muebles.js';
@@ -929,6 +930,7 @@ props.addEventListener('change', (e) => {
 // ---------- diálogos ----------
 function cerrarDialogos() { $$('dialog[open]').forEach((d) => d.close()); }
 function abrir(id) { cerrarDialogos(); $(id).showModal(); }
+$('#manualCerrar').addEventListener('click', () => $('#dlgManual').close());
 $('#btnMenu').addEventListener('click', () => abrir('#dlgMenu'));
 $('#btnMaestro').addEventListener('click', () => abrirMaestro());
 
@@ -993,7 +995,7 @@ async function ejecutarAccion(acc) {
     case 'edt': vistaEDT.mostrar('edt'); break;
     case 'sed': { const u = urlSED(P(), modelo.derivados); if (!u) toast('Asigná puntos eléctricos a circuitos antes de abrir el tablero'); else abrirEnSED(u); break; }
     case 'ejemplo':
-      if (confirm('Se reemplaza el proyecto actual por el de ejemplo (podés deshacer). ¿Continuar?')) { modelo.reemplazar(proyectoEjemplo()); S.sel = null; S.archivo = null; encuadrar(); }
+      if (confirm('Se reemplaza el proyecto actual por el de ejemplo (podés deshacer). ¿Continuar?')) { modelo.reemplazar(ejemploCasa()); S.sel = null; S.archivo = null; encuadrar(); }
       break;
     case 'nuevo': nuevoProyectoVacio(); break;
     case 'maestro': abrirMaestro(); break;
@@ -1002,6 +1004,7 @@ async function ejecutarAccion(acc) {
       else toast('En iPhone/iPad: tocá Compartir y «Agregar a inicio». En PC: ícono de instalar en la barra del navegador.');
       break;
     case 'ayuda': abrir('#dlgAyuda'); break;
+    case 'manual': { const f = $('#manualFrame'); if (!f.getAttribute('src')) f.setAttribute('src', '../manual.html'); abrir('#dlgManual'); break; }
   }
 }
 window.__cad = window.__cad || {};
@@ -1264,7 +1267,7 @@ function bucle() {
 
 new ResizeObserver(resize).observe($('#stage'));
 window.addEventListener('resize', resize);
-if (!modelo.cargarGuardado()) modelo.reemplazar(proyectoEjemplo(), { historial: false });
+if (!modelo.cargarGuardado()) modelo.reemplazar(ejemploCasa(), { historial: false });
 $('#nombre').value = P().nombre || '';
 $('#btnUndo').disabled = true; $('#btnRedo').disabled = true;
 // Catálogo de muebles

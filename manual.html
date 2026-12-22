@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual de uso: CAD eléctrico, SED y EDT</title>
+<style>
+:root{color-scheme:light dark;--fg:#1d2330;--bg:#fff;--mut:#5b6577;--br:#d6dbe5;--ac:#0b6bcb;--cd:#f3f6fb}
+@media(prefers-color-scheme:dark){:root{--fg:#e6e9f0;--bg:#161a22;--mut:#9aa4b6;--br:#2c3444;--ac:#6db3ff;--cd:#1f2531}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:20px 18px 60px}
+h1{font-size:1.7rem;margin:.2em 0 .6em}h2{font-size:1.25rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--br);color:var(--ac)}
+p,li{margin:.45em 0}code{background:var(--cd);padding:1px 5px;border-radius:4px}
+.tw{overflow-x:auto}table{border-collapse:collapse;margin:.8em 0;width:100%;font-size:.93rem}
+th,td{border:1px solid var(--br);padding:6px 9px;text-align:left;vertical-align:top}th{background:var(--cd)}
+nav{background:var(--cd);border:1px solid var(--br);border-radius:8px;padding:8px 14px;margin-bottom:10px;font-size:.93rem}
+nav a{color:var(--ac);text-decoration:none;margin-right:12px;white-space:nowrap}
+@media print{nav{display:none}h2{break-after:avoid}table{break-inside:avoid}}
+</style></head><body><main>
+<nav aria-label="Secciones"><a href="#s1">1. Qué es y primeros pasos</a><a href="#s2">2. Las tres pestañas y la pantalla del CAD</a><a href="#s3">3. Dibujar el plano</a><a href="#s4">4. Instalación eléctrica</a><a href="#s5">5. Cuadro de cargas y chequeos del maestro</a><a href="#s6">6. SED</a><a href="#s7">7. EDT</a><a href="#s8">8. Guardar</a><a href="#s9">9. Instalación en la PC</a></nav>
+<h1>Manual de uso: CAD eléctrico, SED y EDT</h1>
+<h2 id="s1">1. Qué es y primeros pasos</h2>
+<p>El sitio reúne tres herramientas para aprender instalaciones eléctricas domiciliarias: un CAD para dibujar el plano y la instalación, un simulador de tablero (SED) y el esquema de tablero (EDT). Las tres trabajan sobre el mismo proyecto: lo que cambiás en el plano se actualiza en el EDT y se puede llevar al SED.</p>
+<p>Es una herramienta de aprendizaje. No reemplaza el proyecto de un instalador matriculado, y los valores de referencia (potencias, símbolos, matrículas de tierra) son aproximaciones para verificar con la reglamentación AEA 90364.</p>
+<p><strong>Primeros pasos</strong></p>
+<ol>
+<li>Abrí el sitio o el programa de escritorio. Se abre en la pestaña CAD.</li>
+<li>Probá el proyecto de ejemplo: Archivo ▸ Ejemplo (una casa de cinco ambientes con la instalación ya hecha).</li>
+<li>Para empezar uno propio, Archivo ▸ Nuevo (Ctrl+N) y dibujá los muros con la herramienta Muro.</li>
+<li>Guardá con Ctrl+S. El archivo se guarda con extensión <strong>.hec</strong> y se vuelve a abrir con Ctrl+O.</li>
+</ol>
+<p>El programa funciona sin internet una vez instalado. En el navegador también se puede instalar como aplicación (Ayuda ▸ Instalar app).</p>
+<h2 id="s2">2. Las tres pestañas y la pantalla del CAD</h2>
+<p>Arriba del todo hay tres pestañas: <strong>CAD</strong>, <strong>SED</strong> y <strong>EDT</strong> (atajos Alt+1, Alt+2 y Alt+3). El EDT es la misma ventana del CAD puesta en su vista de esquema, por eso se actualiza sola cuando cambiás el plano.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Pestaña</th>
+<th>Para qué sirve</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CAD</td>
+<td>Dibujar muros, aberturas, muebles y la instalación eléctrica; calcular cuadro de cargas y materiales</td>
+</tr>
+<tr>
+<td>SED</td>
+<td>Armar y probar un tablero con sus componentes, como un simulador</td>
+</tr>
+<tr>
+<td>EDT</td>
+<td>Ver el esquema unifilar de tablero con símbolos normalizados y editar corrientes y poder de corte</td>
+</tr>
+</tbody></table></div>
+<p><strong>La barra del CAD</strong> funciona como una cinta de Windows. Arriba están los accesos rápidos (Nuevo, Abrir, Guardar, Imprimir, Deshacer, Rehacer) y el nombre del proyecto. Debajo, seis menús; cada uno abre una fila de botones:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Menú</th>
+<th>Contenido</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Archivo</td>
+<td>Nuevo, Abrir, Guardar, Guardar como, Imprimir / PDF, Exportar DXF, Ejemplo</td>
+</tr>
+<tr>
+<td>Dibujo</td>
+<td>Elegir, Muro, Puerta, Ventana, Eléctrico, Mueble, Cota, Borrar</td>
+</tr>
+<tr>
+<td>Instalación</td>
+<td>Circuitos, Cuadro de cargas, Materiales, Ver en SED, Ver en EDT</td>
+</tr>
+<tr>
+<td>Capas</td>
+<td>Mostrar u ocultar muros, cotas, ambientes, eléctrico, caños y muebles</td>
+</tr>
+<tr>
+<td>Ver</td>
+<td>Acercar, Alejar, Encuadrar, textos horizontales, números de llave y luz</td>
+</tr>
+<tr>
+<td>Ayuda</td>
+<td>Ayuda y atajos, Ajustes, Instalar app</td>
+</tr>
+</tbody></table></div>
+<p>Tocando de nuevo el menú abierto se esconde la fila de botones y el plano gana espacio. Abajo de la fila aparece un panel con las opciones de la herramienta elegida (por ejemplo la medida del muro o el tipo de mueble), y a la izquierda la paleta eléctrica cuando la herramienta es Eléctrico.</p>
+<p>En el celular se usa con los dedos: un dedo arrastra la vista y dos dedos hacen zoom.</p>
+<h2 id="s3">3. Dibujar el plano: muros, aberturas, muebles y cotas</h2>
+<p>Todas las medidas están en centímetros y los puntos se ajustan a una grilla de 5 cm.</p>
+<p><strong>Muros</strong></p>
+<ol>
+<li>Elegí Dibujo ▸ Muro (tecla M).</li>
+<li>Tocá el punto de inicio y después el final. El muro siguiente arranca donde terminó el anterior.</li>
+<li>Si preferís medidas exactas, escribí el largo en cm en el panel de abajo y elegí la dirección con las flechas.</li>
+<li>Terminá la cadena con el botón Terminar o con Esc.</li>
+</ol>
+<p>Al cerrar un recinto aparece «¿Qué pieza es?» para clasificarlo (living, dormitorio, cocina, baño, etc.). Con Elegir se puede cambiar después tocando el ambiente. El tipo de ambiente se usa para sugerir la cantidad mínima de puntos de utilización.</p>
+<p><strong>Puertas y ventanas</strong></p>
+<ul>
+<li>Puerta (tecla P): elegí «Común» o «Corrediza» y tocá el muro. Una puerta ya colocada se cambia tocando sobre ella; ahí también se invierte el giro o el espejo.</li>
+<li>Ventana (tecla W): se coloca sobre un muro de la misma manera.</li>
+</ul>
+<p><strong>Muebles</strong></p>
+<p>Elegí el tipo en la barra y tocá el plano. Con Elegir se arrastran, y con la tecla R se giran. Se muestran u ocultan con la capa Muebles.</p>
+<p><strong>Cotas</strong></p>
+<p>Los muros ya muestran su medida. Para medir entre dos puntos cualesquiera:</p>
+<ol>
+<li>Elegí Dibujo ▸ Cota.</li>
+<li>Tocá el primer punto y después el segundo. Se pegan solos a bocas, llaves, tomas, tableros y esquinas de muros; mientras movés el mouse se ve la distancia.</li>
+<li>La cota queda a 30 cm de la línea medida. Con Elegir se selecciona y desde el panel de abajo se cambia la separación, se pasa al otro lado o se borra.</li>
+</ol>
+<p>Las cotas salen en el PDF y en el DXF (capa COTAS) y se ocultan con la capa Cotas.</p>
+<p><strong>Mover, borrar y deshacer</strong></p>
+<ul>
+<li>Elegir (V): tocá un elemento para editarlo; arrastrá puntos y aberturas para moverlos, o los extremos de un muro seleccionado.</li>
+<li>Borrar (B) o la tecla Supr elimina lo seleccionado.</li>
+<li>Ctrl+Z deshace y Ctrl+Y rehace.</li>
+<li>Zoom con la rueda, con + y −, o pellizcando; F encuadra todo el plano. Para desplazar la vista: botón central del mouse, Espacio + arrastrar, o arrastrar sobre el fondo con Elegir.</li>
+</ul>
+<h2 id="s4">4. Instalación eléctrica: puntos, llaves, circuitos y cañerías</h2>
+<p>Con Dibujo ▸ Eléctrico (tecla E) aparece la paleta de componentes, ordenada por grupos. Elegí uno y tocá el plano para colocarlo.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Grupo</th>
+<th>Componentes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Iluminación</td>
+<td>Boca de luz, aplique de pared</td>
+</tr>
+<tr>
+<td>Comando</td>
+<td>Llave simple, llave de combinación</td>
+</tr>
+<tr>
+<td>Tomas</td>
+<td>Toma simple, toma doble</td>
+</tr>
+<tr>
+<td>Artefactos</td>
+<td>Aire acondicionado, cocina / horno</td>
+</tr>
+<tr>
+<td>Tablero</td>
+<td>Principal (afuera de la casa), seccional (adentro)</td>
+</tr>
+<tr>
+<td>Canalización</td>
+<td>Caño</td>
+</tr>
+</tbody></table></div>
+<p>Cada punto pertenece a un circuito: iluminación de uso general (IUG), tomacorrientes de uso general (TUG) o de uso especial (TUE). El circuito se elige en el panel de abajo; los puntos nuevos van al circuito elegido, y el color del punto y de sus caños es el del circuito. Con Instalación ▸ Circuitos se ven, renombran y reordenan.</p>
+<p><strong>Llaves y luces</strong></p>
+<ul>
+<li>Cada llave se conecta sola a la luz de su habitación, sin dibujar el caño a mano.</li>
+<li>La llave y las luces que enciende llevan el mismo número chico (Ver ▸ Números llave/luz). Se calcula solo; para cambiarlo, tocá la llave o la luz y escribí otro en «N.º». Vacío vuelve al automático.</li>
+<li>Si escribís un número en una luz, solo la enciende la llave con ese mismo número, aunque esté en otra habitación.</li>
+<li>En una combinación, las dos llaves llevan el mismo número.</li>
+</ul>
+<p><strong>Hasta 3 llaves en el mismo punto</strong></p>
+<p>Con la herramienta de llave elegida, tocá una llave que ya está puesta: la nueva queda en la misma boca y abre su palanca en abanico (0°, −45° y −90°), como en el símbolo normalizado. Cada número aparece en la punta de su palanca. Las llaves del mismo punto que van a la misma luz comparten un solo caño. Con una cuarta llave el programa avisa que ya hay tres. Llaves que están en bocas distintas (por ejemplo, a ambos lados de un muro) no se agrupan. Para elegir una llave del grupo, tocá su palanca. La tecla R gira la pieza seleccionada de a 45°.</p>
+<p><strong>Cañerías</strong></p>
+<ul>
+<li>Entre las bocas de un circuito el recorrido se arma solo. Se ve como una línea de trazos del color del circuito, con la cantidad de cables y el tipo de caño escritos al lado (por ejemplo «2 x 1,5 + PE» y «RS16»).</li>
+<li>Para dibujar uno a mano: paleta ▸ Caño, tocá los puntos de unión en orden (se resaltan con un anillo y se pegan al punto más cercano) y terminá con Enter o el botón Terminar. Esc cancela.</li>
+<li>Al tocar un caño con Elegir se escriben los cables y el tipo de caño de ese tramo. Los datos sugeridos se confirman tocando el botón.</li>
+<li><strong>Curvar un caño:</strong> al seleccionarlo aparecen dos puntos numerados, 1 y 2. Arrastralos para darle la forma que querés (curva en S, rodeo de un mueble). «Enderezar caño» devuelve el recorrido automático.</li>
+</ul>
+<p>La nomenclatura de caños sigue el catálogo de 16 a 51 mm: RL y RS (metálicos), RP y RSP (plásticos), CL y CSP (corrugados).</p>
+<h2 id="s5">5. Cuadro de cargas y chequeos del maestro</h2>
+<p>El cuadro de cargas se calcula solo a partir de los puntos y circuitos dibujados. Es la fuente única de datos del SED y del EDT: si cambiás algo acá, se actualizan los tres.</p>
+<p><strong>Cuadro de cargas</strong> (Instalación ▸ Cuadro de cargas)</p>
+<p>Muestra, por circuito, la cantidad de bocas, la potencia en VA, la fase, la protección (ITM) y la sección del cable, más el total y las protecciones generales. Arriba hay parámetros editables:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Parámetro</th>
+<th>Rango</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Tipo de instalación (automática, monofásica 220 V o trifásica 3×380/220 V)</td>
+<td>A elección</td>
+</tr>
+<tr>
+<td>Tensión monofásica</td>
+<td>100 a 250 V</td>
+</tr>
+<tr>
+<td>Tensión trifásica entre fases</td>
+<td>200 a 500 V</td>
+</tr>
+<tr>
+<td>VA por boca de iluminación</td>
+<td>10 a 300</td>
+</tr>
+<tr>
+<td>Factor de demanda IUG</td>
+<td>0,1 a 1</td>
+</tr>
+<tr>
+<td>VA por circuito TUG</td>
+<td>500 a 8000</td>
+</tr>
+<tr>
+<td>VA mínimo por circuito TUE</td>
+<td>500 a 12000</td>
+</tr>
+<tr>
+<td>Límite monofásico (VA)</td>
+<td>1000 a 20000</td>
+</tr>
+</tbody></table></div>
+<p>En «Automática» el programa pasa a trifásica cuando la demanda supera el límite monofásico. Un valor fuera de rango se rechaza con un aviso. Cada circuito permite fijar a mano la protección, la sección y la fase; un valor manual reemplaza al automático, y se puede volver al automático borrándolo. Si una protección queda subdimensionada para su cable o para la carga, el cuadro lo marca.</p>
+<p><strong>Materiales</strong> (Instalación ▸ Materiales)</p>
+<p>Calcula caños, cables y piezas con las distancias reales del plano. La misma lista sale en el PDF y se puede bajar como CSV.</p>
+<p><strong>Chequeos del maestro</strong></p>
+<p>La revisión del proyecto compara lo dibujado con la reglamentación AEA 90364-7-770 según el grado de electrificación que corresponde a la superficie cubierta. Muestra tres grupos:</p>
+<ul>
+<li><strong>Faltantes:</strong> lo que el proyecto necesita para ser conforme (por ejemplo, puntos mínimos por ambiente).</li>
+<li><strong>Recomendaciones:</strong> avisos que conviene mirar.</li>
+<li><strong>Ya revisadas:</strong> avisos que marcaste con «ya revisé». Quedan guardadas aparte y no vuelven a molestar; se pueden reabrir desde ese grupo.</li>
+</ul>
+<p>Cuando no hay faltantes, aparece «Proyecto conforme».</p>
+<p><strong>Ajustes del proyecto</strong> (Ayuda ▸ Ajustes)</p>
+<p>Tres opciones: incluir el interruptor diferencial, incluir la puesta a tierra (PAT) y el paso de la grilla (en cm).</p>
+<h2 id="s6">6. SED: simulador de tablero</h2>
+<p>El SED es un banco de circuitos donde se acciona cada llave, se siguen los conductores y se observa cómo responde cada lámpara. Es una simulación educativa: el esquema es conceptual y no representa una instalación para ejecutar.</p>
+<p><strong>Abrir el proyecto del CAD en el SED</strong></p>
+<p>En el CAD, Instalación ▸ Ver en SED lleva el plano al simulador con sus circuitos ya armados. Antes hay que asignar los puntos a circuitos; si no, el programa avisa. También se llega con la pestaña SED (Alt+2), que muestra el esquema residencial de ejemplo.</p>
+<p><strong>Menús de componentes</strong></p>
+<p>Arriba del área de trabajo hay seis menús que despliegan su fila de componentes; tocar el menú abierto lo esconde y libera espacio.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Menú</th>
+<th>Componentes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Mando e iluminación</td>
+<td>Interruptor simple, combinación, llave de cruz, lámpara</td>
+</tr>
+<tr>
+<td>Otras cargas</td>
+<td>Cocina eléctrica (2000 W), aire acondicionado (1500 W), caloventor (2000 W); la potencia es editable</td>
+</tr>
+<tr>
+<td>Tomas y tierra</td>
+<td>Tomacorriente 2P+T 220 V, tierra de protección (PE)</td>
+</tr>
+<tr>
+<td>Protecciones</td>
+<td>Termomagnética bipolar y tetrapolar, diferencial bipolar y tetrapolar, botón Rearmar protecciones</td>
+</tr>
+<tr>
+<td>Instrumentos</td>
+<td>Multímetro didáctico y alimentación</td>
+</tr>
+<tr>
+<td>Ayuda</td>
+<td>Cómo conectar y editar cables</td>
+</tr>
+</tbody></table></div>
+<p><strong>Trabajar en el esquema</strong></p>
+<ol>
+<li>Agregá un componente arrastrándolo al esquema o haciendo clic en su botón; después se puede mover.</li>
+<li>Para conectar, elegí un borne, marcá puntos para el recorrido del cable y tocá el borne de destino.</li>
+<li>Accioná las llaves para encender las lámparas. El indicador de arriba a la derecha muestra el estado de la simulación.</li>
+<li>Si una protección dispara, «Rearmar protecciones» la vuelve a conectar.</li>
+<li>Para enchufar un artefacto, arrastrá su ficha hasta el toma; arrastrala afuera para desenchufar.</li>
+</ol>
+<p><strong>Multímetro</strong></p>
+<p>Elige el modo (tensión alterna en V, continuidad o corriente en serie en A) y arrastrá la punta roja y la negra hasta bornes o cables. En tierra de protección solo se simula continuidad: la tensión y las fallas a tierra no se simulan.</p>
+<p><strong>Vista</strong></p>
+<ul>
+<li><p>Los botones −, el porcentaje y + cambian el&#32;</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody></table></div>
+<p>zoom; «Ver todo» encuadra el esquema completo. También funciona Ctrl + rueda.</p>
+</li>
+<li><p>Para desplazar la vista, arrastrá sobre un espacio libre del fondo; en el celular, deslizando.</p>
+</li>
+<li><p>«Curvar cable» permite dar forma a un recorrido ya tendido.</p>
+</li>
+</ul>
+<h2 id="s7">7. EDT: esquema de tablero</h2>
+<p>El EDT dibuja el esquema unifilar del tablero a partir del plano, con símbolos normalizados, y se actualiza solo cada vez que cambiás el proyecto. Se abre con la pestaña EDT (Alt+3) o con Instalación ▸ Ver en EDT.</p>
+<p><strong>Qué muestra</strong></p>
+<ul>
+<li>Medidor en la parte superior y llave de cabecera (interruptor general) en el tablero seccional.</li>
+<li>Diferencial y una línea por cada circuito, con su termomagnética, curva, poder de corte, cable y caño.</li>
+<li>En la línea principal, cuatro marcas de conductor en trifásico o dos en monofásico; una de ellas lleva un punto que indica el neutro.</li>
+<li>Barra de PAT a un costado del tablero, con un conductor que sale del tablero hasta una jabalina dibujada afuera.</li>
+<li>Un DPS (protector de sobretensiones) en paralelo, después de la llave de cabecera, con su propia termomagnética y una línea punteada verde hacia la tierra.</li>
+</ul>
+<p><strong>Panel de parámetros</strong></p>
+<p>El botón «⚙ Parámetros» despliega el panel; arranca cerrado para dejar lugar al esquema y muestra un resumen en una línea. Todos los valores arrancan en automático, calculados desde el cuadro de cargas:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Grupo</th>
+<th>Qué se edita</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Interruptor general</td>
+<td>Corriente y poder de corte (vale para el tablero principal y la cabecera del seccional)</td>
+</tr>
+<tr>
+<td>Diferencial</td>
+<td>Corriente (25, 40, 63, 80, 100 A), poder de corte y sensibilidad (10, 30, 100 o 300 mA)</td>
+</tr>
+<tr>
+<td>Termomagnéticas de circuitos</td>
+<td>Curva B, C o D y poder de corte común</td>
+</tr>
+<tr>
+<td>DPS</td>
+<td>Incluir o quitar, corriente y poder de corte</td>
+</tr>
+<tr>
+<td>Por circuito</td>
+<td>Corriente y poder de corte de cada circuito, por separado</td>
+</tr>
+</tbody></table></div>
+<p>Un valor elegido a mano muestra la marca «✎». El botón «↺ Valores automáticos» vuelve todo al cálculo. Si la protección de un circuito no soporta su carga, aparece un aviso «⚠ no soporta la carga» junto a ese circuito. Los cambios se guardan en el proyecto y también quedan en el cuadro de cargas.</p>
+<p><strong>Zoom</strong></p>
+<p>Por defecto el esquema se ajusta a la pantalla. Con −, el porcentaje y + se cambia la escala; «⤢ Encuadrar» vuelve a ajustar todo, y Ctrl + rueda hace zoom. En esta vista el CAD esconde la paleta, los paneles de herramientas y las filas de Dibujo, Capas y Ver.</p>
+<p><strong>Valores a verificar</strong></p>
+<p>Los símbolos son una aproximación a la simbología IRAM 2010 y AEA 90364. Los datos de ejemplo del DPS (20 A, 10 kA), de la jabalina (Cu-Fe Ø 5/8″ × 1,5 m) y de la resistencia de puesta a tierra (Rpat ≤ 40 Ω) deben verificarse con la reglamentación vigente antes de usarse en un proyecto.</p>
+<h2 id="s8">8. Guardar, imprimir y exportar</h2>
+<p><strong>Guardar y abrir proyectos</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Acción</th>
+<th>Atajo</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Nuevo</td>
+<td>Ctrl+N</td>
+<td>Proyecto vacío</td>
+</tr>
+<tr>
+<td>Abrir</td>
+<td>Ctrl+O</td>
+<td>Carga un archivo de proyecto</td>
+</tr>
+<tr>
+<td>Guardar</td>
+<td>Ctrl+S</td>
+<td>Guarda sobre el archivo actual</td>
+</tr>
+<tr>
+<td>Guardar como…</td>
+<td>Ctrl+Mayús+S</td>
+<td>Pide nombre y extensión</td>
+</tr>
+</tbody></table></div>
+<p>En «Guardar como…» se elige la extensión: <strong>.hec</strong> (la predeterminada, proyecto CAD eléctrico), .json o .cad, o cualquier otra con la opción «Otra…». El programa recuerda la última elegida. Los tres formatos tienen el mismo contenido, así que se pueden renombrar entre sí. En el programa de escritorio, los archivos .hec llevan el ícono propio de la aplicación; al hacerles doble clic se abre el programa, pero el proyecto todavía hay que cargarlo con Abrir.</p>
+<p><strong>Imprimir o guardar como PDF</strong> (Archivo ▸ Imprimir / PDF)</p>
+<ol>
+<li>Elegí la escala: 1:20, 1:25, 1:50, 1:75, 1:100 o 1:200. El programa sugiere la mayor que hace entrar el plano.</li>
+<li>Un aviso indica si a esa escala el plano entra en una hoja A4 y en qué orientación; si no entra, hay que elegir una escala menor.</li>
+<li>Imprimí o elegí «Guardar como PDF» en el diálogo de impresión.</li>
+</ol>
+<p>El documento tiene hojas A4 con rótulo (escala, fecha, nombre) y barra de escala de 1 m. Incluye el plano con cotas y números de llave y luz, y además el cuadro de cargas, la lista de materiales y la hoja del EDT.</p>
+<p><strong>Exportar a DXF</strong> (Archivo ▸ Exportar DXF)</p>
+<p>Genera un archivo para abrir en AutoCAD, LibreCAD o similar, con una capa por tipo de elemento:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Capa</th>
+<th>Contenido</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MUROS</td>
+<td>Muros</td>
+</tr>
+<tr>
+<td>PUERTAS y VENTANAS</td>
+<td>Aberturas</td>
+</tr>
+<tr>
+<td>MUEBLES</td>
+<td>Muebles</td>
+</tr>
+<tr>
+<td>ELECTRICO</td>
+<td>Puntos, llaves y caños</td>
+</tr>
+<tr>
+<td>COTAS</td>
+<td>Cotas libres</td>
+</tr>
+<tr>
+<td>TEXTO</td>
+<td>Rotulación y números</td>
+</tr>
+<tr>
+<td>EDT y EDT_PE</td>
+<td>Esquema de tablero y su línea de tierra</td>
+</tr>
+</tbody></table></div>
+<p>Los símbolos del EDT se exportan como líneas, círculos y textos sueltos, no como bloques editables.</p>
+<h2 id="s9">9. Instalación en la PC, atajos y preguntas frecuentes</h2>
+<p><strong>Instalación en Windows</strong></p>
+<ol>
+<li>Ejecutá <code>CAD-Electrico-y-SED-Instalador-1.4.5.exe</code> y seguí el asistente.</li>
+<li>Al terminar queda el programa en el menú Inicio y los archivos .hec se asocian con él, con ícono propio.</li>
+<li>Para desinstalar, usar Aplicaciones en la configuración de Windows.</li>
+</ol>
+<p><strong>Versión web (PWA)</strong></p>
+<p>Abierto el sitio en el navegador, Ayuda ▸ Instalar app lo agrega como aplicación y funciona sin conexión. Cuando hay una versión nueva, se actualiza al volver a abrirla con internet.</p>
+<p><strong>Atajos de teclado</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Atajo</th>
+<th>Acción</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Alt+1, Alt+2, Alt+3</td>
+<td>Pestaña CAD, SED, EDT</td>
+</tr>
+<tr>
+<td>V, M, P, W, E, B</td>
+<td>Elegir, Muro, Puerta, Ventana, Eléctrico, Borrar</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Gira 45° el punto, tablero o mueble seleccionado</td>
+</tr>
+<tr>
+<td>Supr</td>
+<td>Elimina lo seleccionado</td>
+</tr>
+<tr>
+<td>Ctrl+Z, Ctrl+Y</td>
+<td>Deshacer, rehacer</td>
+</tr>
+<tr>
+<td>+ y −, F</td>
+<td>Acercar y alejar; encuadrar todo</td>
+</tr>
+<tr>
+<td>Enter, Esc</td>
+<td>Terminar un caño; cancelar</td>
+</tr>
+<tr>
+<td>Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Mayús+S</td>
+<td>Nuevo, abrir, guardar, guardar como</td>
+</tr>
+</tbody></table></div>
+<p><strong>Preguntas frecuentes</strong></p>
+<ul>
+<li><strong>No puedo agregar una cuarta llave en el mismo punto.</strong> El máximo es 3 por boca; para más, usá otra boca a más de 12 cm.</li>
+<li><strong>Dos llaves a ambos lados de un muro no se agrupan.</strong> Es lo esperado: solo se agrupan las que están en la misma boca.</li>
+<li><strong>El EDT muestra «⚠ no soporta la carga».</strong> Elegí una corriente mayor en el panel de parámetros del EDT o en el cuadro de cargas.</li>
+<li><strong>Quiero volver a los valores calculados.</strong> En el EDT, «↺ Valores automáticos»; en el cuadro de cargas, el botón de restablecer.</li>
+<li><strong>Un aviso del maestro ya lo revisé.</strong> Marcalo como «ya revisé» y pasa al grupo de revisadas.</li>
+<li><strong>Perdí la barra de herramientas.</strong> Tocá de nuevo el nombre del menú (Dibujo, Instalación…) para volver a abrir su fila.</li>
+</ul>
+<p>Herramienta de aprendizaje: no reemplaza el proyecto de un instalador matriculado.</p>
+
+</main></body></html>
