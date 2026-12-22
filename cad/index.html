@@ -207,6 +207,31 @@
     <iframe id="manualFrame" title="Manual de uso"></iframe>
   </div></dialog>
 
+  <dialog id="dlgSugerencia"><div class="dlg">
+    <h2>Enviar sugerencia</h2>
+    <p class="ayuda">Contanos qué mejorarías, qué falló o qué te gustaría que haga el programa. Se abre tu correo con el mensaje ya escrito y lo enviás vos.</p>
+    <label>Tipo<select id="sugTipo"><option>Sugerencia</option><option>Error</option><option>Consulta</option></select></label>
+    <label>Mensaje<textarea id="sugMsg" rows="6" maxlength="1500" placeholder="Escribí acá tu sugerencia…"></textarea></label>
+    <label>Tu nombre o correo (opcional, para poder responderte)<input id="sugDe" type="text" maxlength="80" autocomplete="off"></label>
+    <label class="chk"><input id="sugDatos" type="checkbox" checked>Incluir versión y datos del equipo (ayuda a encontrar errores)</label>
+    <p class="ayuda" id="sugEstado" role="status"></p>
+    <div class="fila">
+      <button class="btn primario" id="sugGmail" type="button">Abrir en Gmail</button>
+      <button class="btn" id="sugMailto" type="button">Mi programa de correo</button>
+      <button class="btn" id="sugCopiar" type="button">Copiar mensaje</button>
+      <button class="btn" id="sugCerrar" type="button">Cerrar</button>
+    </div>
+  </div></dialog>
+
+  <dialog id="dlgAcerca"><div class="dlg">
+    <h2>Acerca de CAD Eléctrico y SED</h2>
+    <p>CAD de instalación eléctrica domiciliaria, simulador de tablero (SED) y esquema de tablero (EDT), para aprender y enseñar.</p>
+    <p><b>Versión 1.4.11</b></p>
+    <p><b>Autor y desarrollo:</b><br>Héctor O. Allo<br>Técnico Mecánico Electricista<br>Docente de EEST N.º 3, EEST N.º 5 y EMFP N.º 5</p>
+    <p class="ayuda">Herramienta de aprendizaje: no reemplaza el proyecto de un instalador matriculado. Símbolos y valores basados en AEA 90364 e IRAM 2010, aproximados.</p>
+    <form method="dialog"><button class="btn cerrar">Cerrar</button></form>
+  </div></dialog>
+
   <dialog id="dlgAyuda" class="ancho"><div class="dlg">
     <h2>Ayuda</h2>
     <ul class="ayuda-lista">

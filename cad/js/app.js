@@ -15,6 +15,7 @@ import { calcularMateriales, htmlMateriales, aCSV } from './materiales.js';
 import { montarCinta } from './cinta.js';
 import { montarEDT } from './edt-ui.js';
 import { generarEDT } from './edt.js';
+import { armarSugerencia } from './sugerencia.js';
 import { EXTENSIONES, normalizarExtension, nombreConExtension, extensionPreferida, recordarExtension, guardarComo, guardarEn, abrirArchivo } from './archivo.js';
 import { ESCALAS, escalaSugerida, ajusteEscala, generarSVGPagina, htmlCuadroCargas } from './print.js';
 
@@ -938,6 +939,17 @@ props.addEventListener('change', (e) => {
 // ---------- diálogos ----------
 function cerrarDialogos() { $$('dialog[open]').forEach((d) => d.close()); }
 function abrir(id) { cerrarDialogos(); $(id).showModal(); }
+// ---------- sugerencias ----------
+function datosSugerencia() {
+  const msg = $('#sugMsg').value.trim();
+  if (!msg) { $('#sugEstado').textContent = 'Escribí primero tu mensaje.'; $('#sugMsg').focus(); return null; }
+  return armarSugerencia({ tipo: $('#sugTipo').value, mensaje: msg, de: $('#sugDe').value, datos: $('#sugDatos').checked,
+    version: '1.4.11', pestana: 'CAD', pantalla: `${innerWidth}x${innerHeight}`, agente: navigator.userAgent });
+}
+$('#sugGmail').addEventListener('click', () => { const s = datosSugerencia(); if (!s) return; window.open(s.gmail, '_blank', 'noopener'); $('#sugEstado').textContent = 'Se abrió Gmail con el mensaje listo: revisalo y tocá Enviar allá.'; });
+$('#sugMailto').addEventListener('click', () => { const s = datosSugerencia(); if (!s) return; window.open(s.mailto, '_blank'); $('#sugEstado').textContent = 'Se abrió tu programa de correo con el mensaje listo. Si no pasó nada, usá «Abrir en Gmail» o «Copiar mensaje» y escribí a tecnica3mdp@gmail.com.'; });
+$('#sugCopiar').addEventListener('click', async () => { const s = datosSugerencia(); if (!s) return; try { await navigator.clipboard.writeText(`Para: tecnica3mdp@gmail.com\nAsunto: ${s.asunto}\n\n${s.cuerpo}`); $('#sugEstado').textContent = 'Mensaje copiado. Pegalo en un correo a tecnica3mdp@gmail.com.'; } catch { $('#sugEstado').textContent = 'No se pudo copiar: seleccioná el texto y copialo a mano.'; } });
+$('#sugCerrar').addEventListener('click', () => $('#dlgSugerencia').close());
 $('#manualCerrar').addEventListener('click', () => $('#dlgManual').close());
 $('#btnMenu').addEventListener('click', () => abrir('#dlgMenu'));
 $('#btnMaestro').addEventListener('click', () => abrirMaestro());
@@ -1012,6 +1024,8 @@ async function ejecutarAccion(acc) {
       else toast('En iPhone/iPad: tocá Compartir y «Agregar a inicio». En PC: ícono de instalar en la barra del navegador.');
       break;
     case 'ayuda': abrir('#dlgAyuda'); break;
+    case 'acerca': abrir('#dlgAcerca'); break;
+    case 'sugerencia': abrir('#dlgSugerencia'); break;
     case 'manual': { const f = $('#manualFrame'); if (!f.getAttribute('src')) f.setAttribute('src', '../manual.html'); abrir('#dlgManual'); break; }
   }
 }

@@ -7,7 +7,7 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,Segoe UI,Roboto,sans-serif}
 main{max-width:860px;margin:0 auto;padding:20px 18px 60px}
 h1{font-size:1.7rem;margin:.2em 0 .6em}h2{font-size:1.25rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--br);color:var(--ac)}
-p,li{margin:.45em 0}code{background:var(--cd);padding:1px 5px;border-radius:4px}
+p,li{margin:.45em 0}.aut{color:var(--mut);margin-top:-.4em}code{background:var(--cd);padding:1px 5px;border-radius:4px}
 .tw{overflow-x:auto}table{border-collapse:collapse;margin:.8em 0;width:100%;font-size:.93rem}
 th,td{border:1px solid var(--br);padding:6px 9px;text-align:left;vertical-align:top}th{background:var(--cd)}
 nav{background:var(--cd);border:1px solid var(--br);border-radius:8px;padding:8px 14px;margin-bottom:10px;font-size:.93rem}
@@ -16,6 +16,7 @@ nav a{color:var(--ac);text-decoration:none;margin-right:12px;white-space:nowrap}
 </style></head><body><main>
 <nav aria-label="Secciones"><a href="#s1">1. Qué es y primeros pasos</a><a href="#s2">2. Las tres pestañas y la pantalla del CAD</a><a href="#s3">3. Dibujar el plano</a><a href="#s4">4. Instalación eléctrica</a><a href="#s5">5. Cuadro de cargas y chequeos del maestro</a><a href="#s6">6. SED</a><a href="#s7">7. EDT</a><a href="#s8">8. Guardar</a><a href="#s9">9. Instalación en la PC</a></nav>
 <h1>Manual de uso: CAD eléctrico, SED y EDT</h1>
+<p class="aut"><strong>Autor: Héctor O. Allo</strong> · Técnico Mecánico Electricista · Docente de EEST N.º 3, EEST N.º 5 y EMFP N.º 5 · Versión 1.4.11</p>
 <h2 id="s1">1. Qué es y primeros pasos</h2>
 <p>El sitio reúne tres herramientas para aprender instalaciones eléctricas domiciliarias: un CAD para dibujar el plano y la instalación, un simulador de tablero (SED) y el esquema de tablero (EDT). Las tres trabajan sobre el mismo proyecto: lo que cambiás en el plano se actualiza en el EDT y se puede llevar al SED.</p>
 <p>Es una herramienta de aprendizaje. No reemplaza el proyecto de un instalador matriculado, y los valores de referencia (potencias, símbolos, matrículas de tierra) son aproximaciones para verificar con la reglamentación AEA 90364.</p>
@@ -79,7 +80,7 @@ nav a{color:var(--ac);text-decoration:none;margin-right:12px;white-space:nowrap}
 </tr>
 <tr>
 <td>Ayuda</td>
-<td>Ayuda y atajos, Ajustes, Instalar app</td>
+<td>Ayuda y atajos, Ajustes, Instalar app, Enviar sugerencia, Acerca de</td>
 </tr>
 </tbody></table></div>
 <p>Tocando de nuevo el menú abierto se esconde la fila de botones y el plano gana espacio. Abajo de la fila aparece un panel con las opciones de la herramienta elegida (por ejemplo la medida del muro o el tipo de mueble), y a la izquierda la paleta eléctrica cuando la herramienta es Eléctrico.</p>
@@ -446,11 +447,12 @@ nav a{color:var(--ac);text-decoration:none;margin-right:12px;white-space:nowrap}
 <h2 id="s9">9. Instalación en la PC, atajos y preguntas frecuentes</h2>
 <p><strong>Instalación en Windows</strong></p>
 <ol>
-<li>Ejecutá <code>CAD-Electrico-y-SED-Instalador-1.4.10.exe</code> y seguí el asistente.</li>
+<li>Ejecutá <code>CAD-Electrico-y-SED-Instalador-1.4.11.exe</code> y seguí el asistente.</li>
 <li>Al terminar queda el programa en el menú Inicio y los archivos .hec se asocian con él, con ícono propio.</li>
 <li>Para desinstalar, usar Aplicaciones en la configuración de Windows.</li>
 </ol>
 <p><strong>Versión web (PWA)</strong></p>
+<p><strong>Enviar sugerencia</strong> (Ayuda ▸ Enviar sugerencia): se elige el tipo (sugerencia, error o consulta), se escribe el mensaje y, si se quiere, un nombre o correo para recibir respuesta. «Abrir en Gmail» o «Mi programa de correo» abren un mensaje ya armado para tecnica3mdp@gmail.com, que se envía desde la cuenta de quien lo escribe; «Copiar mensaje» sirve si el equipo no tiene correo configurado. Ayuda ▸ Acerca de muestra la versión y el autor.</p>
 <p>Abierto el sitio en el navegador, Ayuda ▸ Instalar app lo agrega como aplicación y funciona sin conexión. Cuando hay una versión nueva, se actualiza al volver a abrirla con internet.</p>
 <p><strong>Atajos de teclado</strong></p>
 <div class="tw"><table>
@@ -503,5 +505,6 @@ nav a{color:var(--ac);text-decoration:none;margin-right:12px;white-space:nowrap}
 <li><strong>Perdí la barra de herramientas.</strong> Tocá de nuevo el nombre del menú (Dibujo, Instalación…) para volver a abrir su fila.</li>
 </ul>
 <p>Herramienta de aprendizaje: no reemplaza el proyecto de un instalador matriculado.</p>
+<p class="aut">© Héctor O. Allo, Técnico Mecánico Electricista. Docente de EEST N.º 3, EEST N.º 5 y EMFP N.º 5. Mar del Plata.</p>
 
 </main></body></html>

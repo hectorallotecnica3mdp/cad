@@ -81,3 +81,14 @@ test('771: el descriptor para SED incluye las cargas ACU/OCE con su nombre y pot
   assert.equal(c.puntos[0].va, 3000);
   assert.equal(c.puntos[0].nombre, 'Bomba de agua');
 });
+
+import { armarSugerencia, CORREO_SUGERENCIAS } from '../js/sugerencia.js';
+test('sugerencias: arma el correo para tecnica3mdp con asunto, mensaje y datos opcionales', () => {
+  const s = armarSugerencia({ tipo: 'Error', mensaje: 'No abre el ejemplo', de: 'Ana', datos: true, version: '1.4.10', pestana: 'CAD' });
+  assert.equal(CORREO_SUGERENCIAS, 'tecnica3mdp@gmail.com');
+  assert.ok(s.mailto.startsWith('mailto:tecnica3mdp@gmail.com?subject='));
+  assert.ok(s.gmail.includes('to=tecnica3mdp%40gmail.com'));
+  assert.match(decodeURIComponent(s.mailto), /No abre el ejemplo/);
+  assert.match(s.cuerpo, /Versión: 1\.4\.10/);
+  assert.doesNotMatch(armarSugerencia({ mensaje: 'x' }).cuerpo, /Versión/);
+});

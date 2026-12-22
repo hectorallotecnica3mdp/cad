@@ -20,7 +20,7 @@ const MENUS = [
   { id: 'instalacion', texto: 'Instalación', botones: [['circuitos', 'Circuitos', '🔌'], ['cuadro', 'Cuadro de cargas', '📊'], ['materiales', 'Materiales', '🧰'], ['sed', 'Ver en SED', '⚡'], ['edt', 'Ver en EDT', '🗂']] },
   { id: 'capas', texto: 'Capas', capas: true },
   { id: 'ver', texto: 'Ver', ver: true },
-  { id: 'ayuda', texto: 'Ayuda', botones: [['manual', 'Manual de uso', '📖'], ['ayuda', 'Ayuda y atajos', '❓'], ['ajustes', 'Ajustes', '⚙️'], ['instalar', 'Instalar app', '📲']] },
+  { id: 'ayuda', texto: 'Ayuda', botones: [['manual', 'Manual de uso', '📖'], ['ayuda', 'Ayuda y atajos', '❓'], ['ajustes', 'Ajustes', '⚙️'], ['instalar', 'Instalar app', '📲'], ['sugerencia', 'Enviar sugerencia', '✉️'], ['acerca', 'Acerca de', 'ℹ️']] },
 ];
 
 export const menusDeLaCinta = MENUS.map((m) => m.id);
