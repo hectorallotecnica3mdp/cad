@@ -10,6 +10,8 @@ export function potenciaCircuito(circuito, puntos, cfg = PARAMETROS_DEFECTO) {
   const bocas = puntos.filter((q) => TIPOS_PUNTO[q.tipo].boca);
   if (circuito.tipo === 'IUG') return k.factorIUG * bocas.length * k.vaBocaIUG;
   if (circuito.tipo === 'TUG') return bocas.length ? k.vaTUG : 0;
+  // ACU / OCE: la potencia es la de las cargas declaradas; el calibre lo define el proyectista (sin mínimo de 3300 VA)
+  if (circuito.tipo === 'ACU' || circuito.tipo === 'OCE') return puntos.reduce((s, q) => s + (q.va ?? TIPOS_PUNTO[q.tipo].va), 0);
   if (!bocas.length) return 0;
   const real = puntos.reduce((s, q) => s + (q.va ?? TIPOS_PUNTO[q.tipo].va), 0);
   return Math.max(k.vaTUEMin, real);

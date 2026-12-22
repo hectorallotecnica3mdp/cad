@@ -71,3 +71,50 @@ test("tablero grande: más de 8 circuitos se reparten en filas de riel", () => {
   assert.equal(ys.size, 2);
   assert.equal(estado.devices.find((d) => d.type === "patBar").terminalCount, 10);
 });
+
+test("un ventilador de techo se simula como una carga de iluminación con aspas", () => {
+  const estado = buildStateFromCad({
+    v: 2, nombre: "Casa", sistema: "mono",
+    circuitos: [{ id: "c1", nombre: "IUG 1", tipo: "IUG", proteccion: 10, puntos: [
+      { id: "v1", tipo: "ventilador", x: 10, y: 10, ambiente: "Dormitorio", num: "3" },
+      { id: "i1", tipo: "interruptor", x: 50, y: 10, comanda: ["v1"] },
+    ] }],
+  });
+  const vent = estado.devices.find((d) => d.type === "lamp" && d.fan);
+  assert.ok(vent);
+  assert.match(vent.name, /Ventilador/);
+});
+
+test("el DPS del esquema del tablero se dibuja con su termomagnética y descarga a la barra de PAT", () => {
+  for (const sistema of ["mono", "tri"]) {
+    const estado = buildStateFromCad({
+      v: 2, nombre: "Casa", sistema, dps: { a: 20, kA: 10, curva: "C" },
+      circuitos: [{ id: "c1", nombre: "TUG 1", tipo: "TUG", proteccion: 16, puntos: [{ id: "p1", tipo: "toma1", x: 10, y: 10 }] }],
+    });
+    assert.ok(estado.devices.find((d) => d.id === "dps"), sistema);
+    assert.ok(estado.devices.find((d) => d.id === "dps-itm"), sistema);
+    const aTierra = estado.wires.find((w) => w.from === "dps:earth");
+    assert.ok(aTierra && /^patbar:earth\d+$/.test(aTierra.to));
+    assert.equal(estado.devices.find((d) => d.id === "patbar").terminalCount, 2); // toma + DPS
+    assert.equal(estado.layout.panelRows, 2);
+  }
+  // sin DPS en el esquema, no se dibuja
+  const sin = buildStateFromCad({ v: 2, nombre: "Casa", sistema: "mono", circuitos: [{ id: "c1", nombre: "TUG 1", tipo: "TUG", proteccion: 16, puntos: [{ id: "p1", tipo: "toma1", x: 10, y: 10 }] }] });
+  assert.ok(!sin.devices.find((d) => d.id === "dps"));
+});
+
+test("ACU y OCE: las cargas de conexión fija se cablean directo (sin toma) y su PE va a la barra de PAT", () => {
+  const estado = buildStateFromCad({
+    v: 2, nombre: "Casa", sistema: "mono",
+    circuitos: [
+      { id: "a1", nombre: "ACU 1", tipo: "ACU", proteccion: 20, puntos: [{ id: "p1", tipo: "cargaunica", x: 1, y: 1, nombre: "Bomba de agua", va: 750 }] },
+      { id: "o1", nombre: "OCE 1", tipo: "OCE", proteccion: 16, puntos: [{ id: "p2", tipo: "cargaespecifica", x: 1, y: 1, va: 900 }, { id: "p3", tipo: "cargaespecifica", x: 5, y: 1, va: 500 }] },
+    ],
+  });
+  const cargas = estado.devices.filter((d) => d.type === "fixedLoad");
+  assert.equal(cargas.length, 3);
+  assert.equal(estado.devices.filter((d) => d.type === "socket").length, 0);
+  assert.equal(cargas.find((d) => /Bomba de agua/.test(d.name)).powerW, 750);
+  assert.equal(estado.devices.find((d) => d.id === "patbar").terminalCount, 3);
+  assert.equal(estado.wires.filter((w) => w.kind === "earth" && /^patbar:earth\d+$/.test(w.to)).length, 3);
+});

@@ -4,7 +4,7 @@
 // Formato de entrada (descriptor v1):
 //   { v: 1, nombre: "Casa", circuitos: [
 //       { id, nombre, tipo: "IUG"|"TUG"|"TUE", proteccion: 16,
-//         puntos: [{ id, tipo: "luz"|"aplique"|"interruptor"|"combinacion"|"toma1"|"toma2"|"aire"|"cocina", x, y, nombre?, num?, ambiente? }] } ] }
+//         puntos: [{ id, tipo: "luz"|"aplique"|"ventilador"|"ventiladorluz"|"extractor"|"interruptor"|"combinacion"|"toma1"|"toma2"|"aire"|"cocina", x, y, nombre?, num?, ambiente? }] } ] }
 // Descriptor v2 (opcional): { v: 2, sistema: "mono"|"tri", general: 40, diferencial: 63,
 //   circuitos: [{ ..., fase: "R"|"S"|"T" }] }. Con sistema "tri" se arma un tablero trifásico:
 //   alimentación 3F+N, medidor trifásico, interruptor principal, general y diferencial tetrapolares, y cada
@@ -117,8 +117,10 @@ export function createTriBase(descriptor = {}) {
 
 // Agrupa las llaves con la lámpara más cercana; las lámparas sin llave comparten
 // el mando del grupo más próximo y, si no hay llaves, quedan siempre conectadas.
+const esVent = (p) => p.tipo === "ventilador" || p.tipo === "ventiladorluz" || p.tipo === "extractor";
+
 export function agruparIluminacion(puntos, avisos = []) {
-  const lamps = puntos.filter((p) => p.tipo === "luz" || p.tipo === "aplique");
+  const lamps = puntos.filter((p) => p.tipo === "luz" || p.tipo === "aplique" || p.tipo === "ventilador" || p.tipo === "ventiladorluz" || p.tipo === "extractor");
   const switches = puntos.filter((p) => SWITCH_TYPES.has(p.tipo));
   if (!lamps.length) return switches.length ? [{ switches, lamps: [] }] : [];
   if (!switches.length) return [{ switches: [], lamps }];
@@ -182,27 +184,63 @@ export function buildStateFromCad(descriptor) {
   const nRows = n <= RAIL_MAX ? 1 : n <= RAIL_MAX * 2 ? 2 : 3;
   const perRail = Math.max(1, Math.ceil(n / nRows));
   const step = perRail > 1 ? Math.min(6, 32 / perRail) : 6;
-  const extra = (nRows - 1) * ROW_STEP;
+  const dps = descriptor.dps && Number(descriptor.dps.a) > 0 ? descriptor.dps : null;
+  const railsTotal = nRows + (dps ? 1 : 0); // el DPS va en su propia fila de riel, debajo de las protecciones de los circuitos
+  const extra = (railsTotal - 1) * ROW_STEP;
   let rowY = ROWS_Y0_BASE + extra;
   let maxX = 0;
 
   // Barra de PAT: un borne por cada toma (cada tierra llega a su propio borne) y un borne hacia la jabalina.
-  const isSocketItem = (p) => !SWITCH_TYPES.has(p.tipo) && p.tipo !== "luz" && p.tipo !== "aplique";
+  const esCargaFija = (p) => p.tipo === "cargaunica" || p.tipo === "cargaespecifica";
+  const isSocketItem = (p) => !SWITCH_TYPES.has(p.tipo) && p.tipo !== "luz" && p.tipo !== "aplique" && p.tipo !== "ventilador" && p.tipo !== "ventiladorluz" && p.tipo !== "extractor";
   const nPE = Math.max(1, circuitos.filter((c) => c.tipo !== "IUG").reduce((t, c) => t + c.puntos.filter(isSocketItem).length, 0));
-  const lanePitch = Math.max(2, Math.min(6, Math.floor(96 / nPE)));
-  const barX = 34 + lanePitch * nPE + 12;
-  const pitch = Math.max(11, Math.min(18, Math.floor(240 / nPE)));
-  const barH = 30 + nPE * pitch;
+  const nPEtot = nPE + (dps ? 1 : 0); // la descarga del DPS ocupa el último borne de la barra
+  const lanePitch = Math.max(2, Math.min(6, Math.floor(96 / nPEtot)));
+  const barX = 34 + lanePitch * nPEtot + 12;
+  const pitch = Math.max(11, Math.min(18, Math.floor(240 / nPEtot)));
+  const barH = 30 + nPEtot * pitch;
   const gx0 = barX + 26 + 70; // carriles verticales de fase/neutro: a la derecha de la barra y de la jabalina
   const gxStep = Math.min(12, 200 / Math.max(n, 1));
   const ROW_X0 = Math.max(ROW_X0_MIN, Math.round(gx0 + gxStep * n + 30));
   const rodX = barX - 4;
   const rodY = 780 + extra;
-  devices.push({ id: "patbar", type: "patBar", name: "BARRA DE PAT", x: barX, y: PAT_Y, circuitId: "general", terminalCount: nPE, pitch });
+  devices.push({ id: "patbar", type: "patBar", name: "BARRA DE PAT", x: barX, y: PAT_Y, circuitId: "general", terminalCount: nPEtot, pitch });
   devices.push({ id: "jabalina", type: "earth", rod: true, name: "Jabalina", x: rodX, y: rodY, circuitId: "general" });
   wire("patbar:rod", "jabalina:earth", "general", "earth",
     [{ x: barX + 36, y: PAT_Y + barH - 12 }, { x: barX + 36, y: rodY - 7 }, { x: rodX + 40, y: rodY - 7 }]);
   let peIndex = 0; // cada toma toma su borne (y su carril) de la barra de PAT, de izquierda a derecha y de arriba abajo
+
+  // DPS (protector contra sobretensiones) del esquema del tablero: sale del general, antes del diferencial,
+  // con su termomagnética propia, y descarga a la barra de PAT.
+  let dpsEnd = 0;
+  if (dps) {
+    const dby = 420 + nRows * ROW_STEP;
+    const mainDev = devices.find((d) => d.id === "main");
+    const itmW = tri ? 208 : 104;
+    const itmX = breakerX0;
+    const dpsX = itmX + itmW + 30;
+    const poleKinds = tri ? KIND_BY_POLE : ["phase", "neutral"];
+    const nP = poleKinds.length;
+    const tName = (i, side) => (tri ? poleName(i, side) : `${i === 0 ? "phase" : "neutral"}${side}`);
+    const tX = (i) => (tri ? POLE_X[i] : i === 0 ? 26 : 78);
+    devices.push({ id: "dps-itm", type: tri ? "breaker4" : "breaker", name: `ITM DPS · ${dps.a} A`, x: itmX, y: dby, closed: true, circuitId: "general" });
+    devices.push({ id: "dps", type: tri ? "dps4" : "dps", name: `DPS · ${dps.kA || 10} kA`, x: dpsX, y: dby, kA: dps.kA || 10, circuitId: "general" });
+    for (let i = 0; i < nP; i += 1) {
+      const ox = mainDev.x + tX(i);
+      const feedY = dby + 300 + 4 * i;
+      const gx1 = itmX - 24 + 4 * i;
+      wire(`main:${tName(i, "Out")}`, `dps-itm:${tName(i, "In")}`, "general", poleKinds[i],
+        [{ x: ox, y: feedY }, { x: gx1, y: feedY }, { x: gx1, y: dby - 22 - 4 * i }, { x: itmX + tX(i), y: dby - 22 - 4 * i }]);
+      const gx2 = itmX + itmW + 6 + 6 * i;
+      wire(`dps-itm:${tName(i, "Out")}`, `dps:${tName(i, "In")}`, "general", poleKinds[i],
+        [{ x: itmX + tX(i), y: dby + 262 + 5 * i }, { x: gx2, y: dby + 262 + 5 * i }, { x: gx2, y: dby - 14 - 4 * i }, { x: dpsX + tX(i), y: dby - 14 - 4 * i }]);
+    }
+    const laneXd = 34 + lanePitch * (nPEtot - 1);
+    const yTd = PAT_Y + 22 + (nPEtot - 1) * pitch;
+    const ex = dpsX + (tri ? 104 : 52);
+    wire("dps:earth", `patbar:earth${nPEtot}`, "general", "earth", [{ x: ex, y: dby + 284 }, { x: laneXd, y: dby + 284 }, { x: laneXd, y: yTd }]);
+    dpsEnd = dpsX + itmW;
+  }
 
   circuitos.forEach((c, k) => {
     const rail = Math.floor(k / perRail);
@@ -278,7 +316,7 @@ export function buildStateFromCad(descriptor) {
         const lampList = g.lamps.map((l, li) => {
           const lx = lampX0 + li * 130;
           const id = `lamp-${c.id}-${gi}-${li}`;
-          devices.push({ id, type: "lamp", name: l.nombre ? conNumero(l.nombre, l.num) : conAmbiente(l.tipo === "aplique" ? "Aplique" : "Luz", l.ambiente, l.num, l.tipo === "aplique" ? "Aplique " : ""), x: lx, y: yl, powerW: loadDefaults.lamp.powerW, circuitId: c.id });
+          devices.push({ id, type: "lamp", name: l.nombre ? conNumero(l.nombre, l.num) : conAmbiente(l.tipo === "aplique" ? "Aplique" : esVent(l) ? (l.tipo === "ventiladorluz" ? "Ventilador con luz" : l.tipo === "extractor" ? "Extractor" : "Ventilador") : "Luz", l.ambiente, l.num, l.tipo === "aplique" ? "Aplique " : esVent(l) ? (l.tipo === "extractor" ? "Extractor " : "Ventilador ") : ""), x: lx, y: yl, powerW: l.tipo === "ventiladorluz" ? 135 : l.tipo === "extractor" ? 80 : l.tipo === "ventilador" ? 75 : loadDefaults.lamp.powerW, circuitId: c.id, ...(esVent(l) ? { fan: true } : {}), ...(l.tipo === "ventiladorluz" ? { fanLight: true } : {}), ...(l.tipo === "extractor" ? { extractor: true } : {}) });
           circuit.lampIds.push(id);
           return { id, x: lx };
         });
@@ -332,6 +370,22 @@ export function buildStateFromCad(descriptor) {
           const sx = ROW_X0 + i * slot + (c.tipo === "TUE" ? 170 : 0);
           const sy = Y + 50;
           const sid = `socket-${c.id}-${r}-${i}`;
+          if (esCargaFija(p)) {
+            // ACU / OCE: conexión fija (sin toma): el circuito llega directo a la carga y su PE a la barra de PAT.
+            const lid = `load-${c.id}-${r}-${i}`;
+            const lx = ROW_X0 + i * slot;
+            const nombre = p.nombre || (p.tipo === "cargaunica" ? "Carga única" : "Carga específica");
+            devices.push({ id: lid, type: "fixedLoad", name: p.ambiente ? `${nombre} ${p.ambiente}` : nombre, x: lx, y: sy, powerW: p.va || loadDefaults.fixedLoad.powerW, circuitId: c.id });
+            const yp = Y + 180, ye = Y + 195, yn = Y + 210;
+            wire(`${breakerId}:phaseOut`, `${lid}:phase`, c.id, "phase", [{ x: out.p.x, y: laneP }, { x: gxP, y: laneP }, { x: gxP, y: yp }, { x: lx + 25, y: yp }]);
+            wire(`${breakerId}:neutralOut`, `${lid}:neutral`, c.id, "neutral", [{ x: out.n.x, y: laneN }, { x: gxN, y: laneN }, { x: gxN, y: yn }, { x: lx + 95, y: yn }]);
+            peIndex += 1;
+            const laneXc = 34 + lanePitch * (peIndex - 1);
+            const yTc = PAT_Y + 22 + (peIndex - 1) * pitch;
+            wire(`${lid}:earth`, `patbar:earth${peIndex}`, c.id, "earth", [{ x: lx + 60, y: ye }, { x: laneXc, y: ye }, { x: laneXc, y: yTc }]);
+            maxX = Math.max(maxX, lx + 150);
+            return;
+          }
           devices.push({ id: sid, type: "socket", name: p.nombre || (c.tipo === "TUE" ? (p.tipo === "toma2" ? "Toma doble" : "Toma") : conNumero(p.ambiente ? `Toma ${p.ambiente}` : (p.tipo === "toma2" ? "Toma doble" : "Toma"), p.num)), x: sx, y: sy, circuitId: c.id });
           if (c.tipo === "TUE") {
             const type = p.tipo === "cocina" ? "stove" : p.tipo === "aire" ? "airConditioner" : "heater";
@@ -368,12 +422,12 @@ export function buildStateFromCad(descriptor) {
       if (c && w.kind === "phase") w.kind = KIND_BY_POLE[PHASE_IDS.indexOf(c.fase)];
     });
   }
-  const lastBreakerEnd = breakerX0 + BREAKER_STEP * Math.max(perRail - 1, 0) + 104;
+  const lastBreakerEnd = Math.max(breakerX0 + BREAKER_STEP * Math.max(perRail - 1, 0) + 104, dpsEnd);
   const panelWidth = Math.max(950, lastBreakerEnd + 60 - 24);
   const layout = {
     tri,
     panelWidth,
-    panelRows: nRows,
+    panelRows: railsTotal,
     perRail,
     width: Math.max(MIN_WIDTH, maxX + 80, panelWidth + 60, ...devices.map((d) => d.x + 200)),
     height: Math.max(1440, rowY + 40),

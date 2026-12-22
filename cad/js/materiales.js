@@ -58,9 +58,9 @@ export function calcularMateriales(p, derivados = [], opciones = {}) {
   const cuenta = new Map();
   for (const q of p.puntos) sumar(cuenta, q.tipo, 1);
   for (const [tipo, n] of cuenta) if (TIPOS_PUNTO[tipo]) piezas.push({ grupo: 'Puntos', item: TIPOS_PUNTO[tipo].nombre, cantidad: n });
-  const luces = cuenta.get('luz') || 0;
-  const otros = [...cuenta].filter(([t]) => t !== 'luz' && TIPOS_PUNTO[t]).reduce((s, [, n]) => s + n, 0);
-  if (luces) piezas.push({ grupo: 'Cajas', item: 'Caja octogonal (centros de luz)', cantidad: luces });
+  const luces = (cuenta.get('luz') || 0) + (cuenta.get('ventilador') || 0) + (cuenta.get('ventiladorluz') || 0);
+  const otros = [...cuenta].filter(([t]) => t !== 'luz' && t !== 'ventilador' && t !== 'ventiladorluz' && TIPOS_PUNTO[t]).reduce((s, [, n]) => s + n, 0);
+  if (luces) piezas.push({ grupo: 'Cajas', item: 'Caja octogonal (centros de luz y ventiladores)', cantidad: luces });
   if (otros) piezas.push({ grupo: 'Cajas', item: 'Caja rectangular 5×10 (llaves, tomas y apliques)', cantidad: otros });
   const cu = cuadroDeCargas(p), tri = cu.trifasico;
   const polos = tri ? '4P' : '2P';

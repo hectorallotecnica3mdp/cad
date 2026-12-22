@@ -130,16 +130,24 @@ nav a{color:var(--ac);text-decoration:none;margin-right:12px;white-space:nowrap}
 <td>Boca de luz, aplique de pared</td>
 </tr>
 <tr>
+<td>Ventilación</td>
+<td>Ventilador de techo (75 VA), ventilador con luz (135 VA), extractor para baño o cocina (80 VA)</td>
+</tr>
+<tr>
 <td>Comando</td>
 <td>Llave simple, llave de combinación</td>
 </tr>
 <tr>
 <td>Tomas</td>
-<td>Toma simple, toma doble</td>
+<td>Toma simple, toma doble (TUG)</td>
 </tr>
 <tr>
 <td>Artefactos</td>
-<td>Aire acondicionado, cocina / horno</td>
+<td>Aire acondicionado, cocina / horno (TUE: toma con la mitad pintada y «AA» o «CO» debajo)</td>
+</tr>
+<tr>
+<td>Circuitos específicos</td>
+<td>Carga única (ACU), carga específica (OCE)</td>
 </tr>
 <tr>
 <td>Tablero</td>
@@ -150,7 +158,17 @@ nav a{color:var(--ac);text-decoration:none;margin-right:12px;white-space:nowrap}
 <td>Caño</td>
 </tr>
 </tbody></table></div>
-<p>Cada punto pertenece a un circuito: iluminación de uso general (IUG), tomacorrientes de uso general (TUG) o de uso especial (TUE). El circuito se elige en el panel de abajo; los puntos nuevos van al circuito elegido, y el color del punto y de sus caños es el del circuito. Con Instalación ▸ Circuitos se ven, renombran y reordenan.</p>
+<p>Cada punto pertenece a un circuito: iluminación de uso general (IUG), tomacorrientes de uso general (TUG) o de uso especial (TUE), y los circuitos específicos de la AEA 90364-7-771: alimentación de carga única (ACU) y otros circuitos específicos (OCE). El circuito se elige en el panel de abajo; los puntos nuevos van al circuito elegido, y el color del punto y de sus caños es el del circuito. Con Instalación ▸ Circuitos se ven, renombran y reordenan.</p>
+<p><strong>Circuitos específicos (ACU y OCE)</strong></p>
+<ul>
+<li><strong>ACU:</strong> alimenta una única carga de conexión fija, sin derivaciones (bomba de agua, ascensor, aire acondicionado). Cada carga ACU crea su propio circuito; si ponés una segunda en el mismo, el programa avisa.</li>
+<li><strong>OCE:</strong> para cargas fijas que no entran en los otros tipos. No tiene límite de bocas.</li>
+<li>Al tocar la carga se escribe su nombre (hay sugerencias como «Bomba de agua» o «Ascensor»; al elegir una se propone su potencia) y su potencia en VA.</li>
+<li>La térmica y la sección las propone el programa entre 6 y 63 A, pero en la norma son responsabilidad del proyectista: el chequeo deja un aviso para que las verifiques. En el cuadro de cargas la potencia es la suma de las cargas declaradas, sin el mínimo de 3300 VA de los TUE.</li>
+<li>En trifásico, cada circuito ACU u OCE se conecta a una sola fase.</li>
+</ul>
+<p><strong>Ventiladores y extractor</strong></p>
+<p>Son bocas del circuito de iluminación (IUG) y las comanda una llave como una luz. En SED se dibujan con aspas, y el ventilador con luz suma las dos cargas.</p>
 <p><strong>Llaves y luces</strong></p>
 <ul>
 <li>Cada llave se conecta sola a la luz de su habitación, sin dibujar el caño a mano.</li>
@@ -228,7 +246,7 @@ nav a{color:var(--ac);text-decoration:none;margin-right:12px;white-space:nowrap}
 <h2 id="s6">6. SED: simulador de tablero</h2>
 <p>El SED es un banco de circuitos donde se acciona cada llave, se siguen los conductores y se observa cómo responde cada lámpara. Es una simulación educativa: el esquema es conceptual y no representa una instalación para ejecutar.</p>
 <p><strong>Abrir el proyecto del CAD en el SED</strong></p>
-<p>En el CAD, Instalación ▸ Ver en SED lleva el plano al simulador con sus circuitos ya armados. Antes hay que asignar los puntos a circuitos; si no, el programa avisa. La pestaña SED (Alt+2) hace lo mismo: cada vez que entrás, carga el plano que tenés en el CAD. Si no cambiaste nada desde la última vez, conserva el SED como lo dejaste. Cada luz y cada llave lleva el nombre del ambiente y el mismo número que en el CAD: las luces se llaman, por ejemplo, «Living-comedor 2»; las llaves, «Llave Dormitorio 6», y las combinaciones, «Living-comedor 2 A» y «Living-comedor 2 B». Las tomas se llaman «Toma Cocina 2», con un número correlativo dentro de cada ambiente, y los artefactos llevan el ambiente en su nombre («Aire acondicionado Living-comedor»). Un punto sin ambiente conserva el nombre genérico («Luz 2», «Llave simple 2»). En el tablero seccional del SED hay una barra de PAT: el PE de cada toma llega a ella y de la barra sale un conductor a la jabalina, dibujada debajo del tablero.</p>
+<p>En el CAD, Instalación ▸ Ver en SED lleva el plano al simulador con sus circuitos ya armados. Antes hay que asignar los puntos a circuitos; si no, el programa avisa. La pestaña SED (Alt+2) hace lo mismo: cada vez que entrás, carga el plano que tenés en el CAD. Si no cambiaste nada desde la última vez, conserva el SED como lo dejaste. Cada luz y cada llave lleva el nombre del ambiente y el mismo número que en el CAD: las luces se llaman, por ejemplo, «Living-comedor 2»; las llaves, «Llave Dormitorio 6», y las combinaciones, «Living-comedor 2 A» y «Living-comedor 2 B». Las tomas se llaman «Toma Cocina 2», con un número correlativo dentro de cada ambiente, y los artefactos llevan el ambiente en su nombre («Aire acondicionado Living-comedor»). Un punto sin ambiente conserva el nombre genérico («Luz 2», «Llave simple 2»). En el tablero seccional del SED hay una barra de PAT: el PE de cada toma llega a ella y de la barra sale un conductor a la jabalina, dibujada debajo del tablero. Cada toma y cada carga de conexión fija (ACU/OCE) usa su propio borne de la barra, y las cargas ACU/OCE se cablean directo desde su termomagnética, sin toma. El tablero seccional tiene una, dos o tres filas de riel según la cantidad de circuitos (hasta 8 protecciones por riel), y las termomagnéticas y el diferencial se dibujan como módulos DIN reales. Si el EDT incluye protector contra sobretensiones, el SED dibuja el DPS con su térmica propia y su tierra a la barra de PAT; solo se dibuja y se conecta, no interviene en la simulación. Las puntas del multímetro tienen contorno claro para verse sobre el fondo oscuro.</p>
 <p><strong>Menús de componentes</strong></p>
 <p>Arriba del área de trabajo hay seis menús que despliegan su fila de componentes; tocar el menú abierto lo esconde y libera espacio.</p>
 <div class="tw"><table>
@@ -428,7 +446,7 @@ nav a{color:var(--ac);text-decoration:none;margin-right:12px;white-space:nowrap}
 <h2 id="s9">9. Instalación en la PC, atajos y preguntas frecuentes</h2>
 <p><strong>Instalación en Windows</strong></p>
 <ol>
-<li>Ejecutá <code>CAD-Electrico-y-SED-Instalador-1.4.5.exe</code> y seguí el asistente.</li>
+<li>Ejecutá <code>CAD-Electrico-y-SED-Instalador-1.4.10.exe</code> y seguí el asistente.</li>
 <li>Al terminar queda el programa en el menú Inicio y los archivos .hec se asocian con él, con ícono propio.</li>
 <li>Para desinstalar, usar Aplicaciones en la configuración de Windows.</li>
 </ol>

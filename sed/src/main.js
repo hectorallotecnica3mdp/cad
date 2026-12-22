@@ -22,7 +22,7 @@ import {
   toggleDevice,
   toggleWireCurve,
 } from "./simulator.js?v=14";
-import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=11";
+import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=16";
 import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=4";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
@@ -47,6 +47,16 @@ const geometry = {
       neutralIn: { x: 105, y: 174 },
       neutralOut: { x: 133, y: 174 },
     },
+  },
+  dps: {
+    width: 104,
+    height: 254,
+    terminals: { phaseIn: { x: 26, y: 23 }, neutralIn: { x: 78, y: 23 }, earth: { x: 52, y: 231 } },
+  },
+  dps4: {
+    width: 208,
+    height: 254,
+    terminals: { phaseRIn: { x: 26, y: 23 }, phaseSIn: { x: 78, y: 23 }, phaseTIn: { x: 130, y: 23 }, neutralIn: { x: 182, y: 23 }, earth: { x: 104, y: 231 } },
   },
   breaker: {
     width: 104,
@@ -124,7 +134,7 @@ const geometry = {
     terminals: { earth: { x: 12, y: 46 } },
   },
 };
-for (const type of ["stove", "airConditioner", "heater"]) {
+for (const type of ["stove", "airConditioner", "heater", "fixedLoad"]) {
   geometry[type] = {
     width: 120,
     height: 100,
@@ -157,7 +167,7 @@ Object.assign(geometry.meter3.terminals, {
 });
 geometry.breaker4 = { width: 208, height: 254, terminals: poles4([26, 78, 130, 182], 23, 231) };
 geometry.differential4 = { width: 208, height: 254, terminals: poles4([26, 78, 130, 182], 23, 231) };
-const PROTECTION_TYPES = new Set(["breaker", "differential", "breaker4", "differential4"]);
+const PROTECTION_TYPES = new Set(["breaker", "differential", "breaker4", "differential4", "dps", "dps4"]);
 const TOGGLE_TYPES = new Set(["simple", "combination", "cross", ...PROTECTION_TYPES]);
 const isSourceType = (type) => type === "source" || type === "source3";
 
@@ -199,8 +209,11 @@ const typeNames = {
   stove: "Cocina eléctrica",
   airConditioner: "Aire acondicionado",
   heater: "Caloventor",
+  fixedLoad: "Carga de conexión fija",
   socket: "Tomacorriente 2P+T",
   earth: "Tierra de protección",
+  dps: "Protector contra sobretensiones (DPS)",
+  dps4: "Protector contra sobretensiones (DPS) tetrapolar",
   patBar: "Barra de puesta a tierra",
 };
 
@@ -354,6 +367,8 @@ function componentGroup(device, lampStates, loadStates = {}) {
     drawSource3(group, device);
   } else if (device.type === "meter3") {
     drawMeter3(group, device);
+  } else if (device.type === "dps" || device.type === "dps4") {
+    drawDPS(group, device);
   } else if (device.type === "breaker4" || device.type === "differential4") {
     drawProtection4(group, device, device.type === "differential4");
   } else if (device.type === "meter") {
@@ -477,7 +492,7 @@ function drawMeter3(group) {
  * bornes de tornillo plateados, curva y corriente nominal impresas, poder de corte, y una maneta negra que une todos los polos.
  * La maneta arriba = cerrado (indicador rojo, «I»); abajo = abierto (indicador verde, «O»).
  */
-function drawMCB(group, { width, height, closed, xs, ys, top, bottom, rated, curve = "C", ariaPoles, diff = null }) {
+function drawMCB(group, { width, height, closed, xs, ys, top, bottom, rated, curve = "C", ariaPoles, diff = null, dps = null, xsBottom = null }) {
   const g = svgElement("g", {
     class: "protection-illustration mcb",
     role: "img",
@@ -505,27 +520,49 @@ function drawMCB(group, { width, height, closed, xs, ys, top, bottom, rated, cur
   rect(1, 1, width - 2, 50, 5, "fill:url(#mcb-term);stroke:#aeb1a9;stroke-width:.8");
   rect(1, height - 51, width - 2, 50, 5, "fill:url(#mcb-term);stroke:#aeb1a9;stroke-width:.8");
   const poleW = width / xs.length;
+  const xb = xsBottom || xs;
   xs.forEach((x, i) => {
     rect(x - 10, 3, 20, 6, 2, "fill:#262928");           // entrada de cable (arriba)
-    rect(x - 10, height - 9, 20, 6, 2, "fill:#262928");  // entrada de cable (abajo)
+    if (!xsBottom) rect(x - 10, height - 9, 20, 6, 2, "fill:#262928");  // entrada de cable (abajo)
     if (i > 0) line(i * poleW, 52, i * poleW, height - 52, "#b5b8b0", 1);
     if (i > 0) line(i * poleW + 1, 52, i * poleW + 1, height - 52, "#ffffff", .8);
   });
-  for (const x of xs) {
-    for (const y of ys) {
-      const c = svgElement("circle", { cx: x, cy: y, r: 11 });
+  if (xsBottom) for (const x of xsBottom) rect(x - 10, height - 9, 20, 6, 2, "fill:#262928");
+  for (const [row, list] of [[ys[0], xs], [ys[1], xb]]) {
+    for (const x of list) {
+      const c = svgElement("circle", { cx: x, cy: row, r: 11 });
       c.setAttribute("style", "fill:url(#mcb-screw);stroke:#4a514b;stroke-width:1.6");
       g.append(c);
-      line(x - 6, y, x + 6, y, "#1d221f", 2.6);
-      line(x, y - 6, x, y + 6, "#1d221f", 2.6);
+      line(x - 6, row, x + 6, row, "#1d221f", 2.6);
+      line(x, row - 6, x, row + 6, "#1d221f", 2.6);
     }
   }
   xs.forEach((x, i) => {
     text(x, 45, top[i], "fill:#3d443f;font:700 7px 'Segoe UI',sans-serif");
+  });
+  xb.forEach((x, i) => {
     text(x, height - 37, bottom[i], "fill:#3d443f;font:700 7px 'Segoe UI',sans-serif");
   });
   // impresiones y maneta
   const cx = width / 2;
+  if (dps) {
+    text(cx, 80, "DPS", "fill:#1f2326;font:800 28px 'Segoe UI',Arial,sans-serif;letter-spacing:1px");
+    rect(cx - 36, 88, 72, 15, 3, "fill:none;stroke:#2c3135;stroke-width:1.1");
+    text(cx, 99, `Tipo 2 · ${dps.kA} kA`, "fill:#1f2326;font:700 9px 'Segoe UI',sans-serif");
+    text(cx, 115, "PROTECTOR DE SOBRETENSIONES", "fill:#4a514c;font:600 5.6px 'Segoe UI',sans-serif");
+    text(cx, 124, "IEC 61643-11 · Uc 275 V~", "fill:#4a514c;font:600 6px 'Segoe UI',sans-serif");
+    // cartuchos enchufables (uno por polo) con su ventanilla indicadora: verde = protector en buen estado
+    const cw = width / xs.length;
+    xs.forEach((x, i) => {
+      rect(i * cw + 6, 134, cw - 12, 66, 5, "fill:#eef1ec;stroke:#9aa098;stroke-width:1.2");
+      rect(i * cw + 12, 142, cw - 24, 10, 2, "fill:#2fb552;stroke:#176b30;stroke-width:1");
+      rect(i * cw + 16, 160, cw - 32, 28, 3, "fill:#d9ddd6;stroke:#b0b5ad;stroke-width:.8");
+      line(i * cw + 20, 166, i * cw + cw - 20, 166, "#aeb3aa", 1); line(i * cw + 20, 172, i * cw + cw - 20, 172, "#aeb3aa", 1); line(i * cw + 20, 178, i * cw + cw - 20, 178, "#aeb3aa", 1);
+    });
+    text(cx, 214, "OK", "fill:#2a9d4b;font:700 8px 'Segoe UI',sans-serif");
+    group.append(g);
+    return;
+  }
   if (diff) {
     text(cx, 82, diff.mA, "fill:#1f2326;font:800 24px 'Segoe UI',Arial,sans-serif");
     rect(cx - 26, 90, 52, 15, 3, "fill:none;stroke:#2c3135;stroke-width:1.1");
@@ -562,6 +599,13 @@ function drawMCB(group, { width, height, closed, xs, ys, top, bottom, rated, cur
   text(width - 12, 148, "I", "fill:#ff6a5e;font:700 8px 'Segoe UI',sans-serif");
   text(width - 12, 192, "O", "fill:#52d777;font:700 8px 'Segoe UI',sans-serif");
   group.append(g);
+}
+
+function drawDPS(group, device) {
+  const tri = device.type === "dps4";
+  const info = { kA: device.kA || 10 };
+  if (tri) drawMCB(group, { width: 208, height: 254, closed: true, xs: [26, 78, 130, 182], xsBottom: [104], ys: [23, 231], ariaPoles: "DPS tetrapolar", top: ["L1", "L2", "L3", "N"], bottom: ["PE"], dps: info });
+  else drawMCB(group, { width: 104, height: 254, closed: true, xs: [26, 78], xsBottom: [52], ys: [23, 231], ariaPoles: "DPS bipolar", top: ["L", "N"], bottom: ["PE"], dps: info });
 }
 
 function drawProtection4(group, device, isDifferential) {
@@ -732,7 +776,32 @@ function drawWallPlate(group, width, height, marking, isOn) {
   addText(group, width / 2, height - 2, marking, "device-marking");
 }
 
+function drawFan(group, device, isOn) {
+  const { width } = geometry.lamp;
+  group.classList.toggle("lamp-group", true);
+  group.classList.toggle("is-on", isOn);
+  addText(group, width / 2, -9, device.name, "device-label");
+  group.append(svgElement("circle", { cx: width / 2, cy: 70, r: 60, class: "lamp-glow" }));
+  if (device.extractor) addCircle(group, width / 2, 70, 56, "fan-housing");
+  // tres aspas a 120° y cubo central (ventilador de techo)
+  for (const deg of [-20, 100, 220]) {
+    const blade = device.extractor
+      ? svgElement("ellipse", { cx: width / 2 + 22, cy: 70, rx: 21, ry: 8.5, class: "fan-blade" })
+      : svgElement("ellipse", { cx: width / 2 + 31, cy: 70, rx: 30, ry: 12, class: "fan-blade" });
+    blade.setAttribute("transform", `rotate(${deg} ${width / 2} 70)`);
+    group.append(blade);
+  }
+  addCircle(group, width / 2, 70, device.fanLight ? 15 : 11, device.fanLight ? "fan-hub fan-hub-light" : "fan-hub");
+  if (device.fanLight) {
+    addLine(group, width / 2 - 8, 62, width / 2 + 8, 78, "fan-x");
+    addLine(group, width / 2 - 8, 78, width / 2 + 8, 62, "fan-x");
+  }
+  addCircle(group, width / 2, 70, 4, "lamp-state-dot");
+  addRect(group, 43, 140, 18, 8, "lamp-contact", 3);
+}
+
 function drawLamp(group, device, isOn) {
+  if (device.fan) return drawFan(group, device, isOn);
   const { width } = geometry.lamp;
   group.classList.toggle("lamp-group", true);
   group.classList.toggle("is-on", isOn);
@@ -1263,10 +1332,9 @@ function renderMultimeter() {
     const direction = point.y * zoomScale < 42 ? -1 : 1;
     const handleY = point.y - direction * 30 * scale;
     const handleX = point.x + side * scale;
-    layer.append(svgElement("path", {
-      d: `M${startX},230 C${startX},280 ${handleX},${handleY + 45} ${handleX},${handleY}`,
-      class: `probe-lead ${name}`,
-    }));
+    const leadPath = `M${startX},230 C${startX},280 ${handleX},${handleY + 45} ${handleX},${handleY}`;
+    layer.append(svgElement("path", { d: leadPath, class: `probe-lead-halo ${name}` }));
+    layer.append(svgElement("path", { d: leadPath, class: `probe-lead ${name}` }));
     const handle = svgElement("g", {
       transform: `translate(${point.x} ${point.y}) scale(${scale} ${direction * scale})`,
       class: "meter-probe",
@@ -1278,10 +1346,13 @@ function renderMultimeter() {
       x: side - 11, y: -38, width: 22, height: 27, class: "probe-hit-area",
     }));
     handle.append(svgElement("rect", {
-      x: side - 3, y: -30, width: 6, height: 20, rx: 3, class: `probe-handle ${name}`,
+      x: side - 3.6, y: -31, width: 7.2, height: 21, rx: 3.4, class: `probe-handle ${name}`,
     }));
     handle.append(svgElement("path", {
-      d: `M${side - 1.6},-10 L${side + 1.6},-10 L0,0 Z`, class: "probe-tip",
+      d: `M${side - 2.4},-11 L${side + 2.4},-11 L0,0 Z`, class: "probe-tip",
+    }));
+    handle.append(svgElement("rect", {
+      x: side - 3.6, y: -17, width: 7.2, height: 3, rx: 1, class: `probe-grip ${name}`,
     }));
     layer.append(handle);
   }

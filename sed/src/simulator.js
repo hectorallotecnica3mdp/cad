@@ -5,6 +5,8 @@ const terminalNames = {
   source3: ["phaseR", "phaseS", "phaseT", "neutral"],
   meter3: poles4,
   breaker4: poles4,
+  dps: ["phaseIn", "neutralIn", "earth"],
+  dps4: ["phaseRIn", "phaseSIn", "phaseTIn", "neutralIn", "earth"],
   differential4: poles4,
   meter: ["phaseIn", "phaseOut", "neutralIn", "neutralOut"],
   breaker: ["phaseIn", "neutralIn", "phaseOut", "neutralOut"],
@@ -16,6 +18,7 @@ const terminalNames = {
   stove: ["phase", "neutral", "earth"],
   airConditioner: ["phase", "neutral", "earth"],
   heater: ["phase", "neutral", "earth"],
+  fixedLoad: ["phase", "neutral", "earth"],
   socket: ["phase", "neutral", "earth"],
   earth: ["earth"],
   patBar: ["rod", "earth1"],
@@ -28,6 +31,7 @@ export const loadDefaults = {
   stove: { name: "Cocina eléctrica", powerW: 2000 },
   airConditioner: { name: "Aire acondicionado", powerW: 1500 },
   heater: { name: "Caloventor", powerW: 2000 },
+  fixedLoad: { name: "Carga específica", powerW: 1500 },
 };
 
 const demoCircuits = [

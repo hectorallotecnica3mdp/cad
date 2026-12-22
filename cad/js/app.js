@@ -6,7 +6,7 @@ import { dirMuro, ESPESOR, simbolo, arcoSVG, cableadoCircuito, cableadoAlimentac
 import { CATALOGO_MUEBLES, mueblePorId } from './muebles.js';
 import { dibujar, elementoEn, aMundo } from './render.js';
 import {
-  TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, PARAMETROS_DEFECTO, parametros, TIPOS_CANO, CATALOGO_CANOS, TIPOS_CABLES, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, GRADOS, ES_LUZ, ES_LLAVE } from './rules.js';
+  TIPOS_AMBIENTE, nombreAmbiente, TIPOS_PUNTO, PARAMETROS_DEFECTO, parametros, TIPOS_CANO, CATALOGO_CANOS, TIPOS_CABLES, CABLEADO_DEFECTO, COLORES_CIRCUITO, TIPOS_CIRCUITO, CARGAS_ESPECIFICAS, GRADOS, ES_LUZ, ES_LLAVE } from './rules.js';
 import { cuadroDeCargas } from './loads.js';
 import { revisarProyecto } from './validator.js';
 import { generarDXF } from './dxf.js';
@@ -124,7 +124,7 @@ function snapMuro(q, inicio, tolCm) {
   }
   return gridSnap(q);
 }
-const ADOSADOS = new Set(['interruptor', 'combinacion', 'toma1', 'toma2', 'aire', 'cocina']);
+const ADOSADOS = new Set(['interruptor', 'combinacion', 'toma1', 'toma2', 'aire', 'cocina']); // el ventilador, como el centro de luz, va en el techo
 function ubicarPunto(q, tipo, tolCm) {
   if (ADOSADOS.has(tipo)) {
     const h = nearestWall(q, P().muros, Math.max(45, tolCm));
@@ -253,12 +253,12 @@ function colocarPunto(q, tolCm) {
   }
   modelo.mutar((p) => {
     let cid = S.circSel[tc];
-    if (cid === '__nuevo' || (!cid && tc === 'TUE')) cid = crearCircuito(p, tc).id;
+    if (cid === '__nuevo' || (!cid && (tc === 'TUE' || tc === 'ACU')) || (tc === 'ACU' && p.puntos.some((x) => x.circuito === cid))) cid = crearCircuito(p, tc).id; // ACU: una sola carga por circuito
     else if (!p.circuitos.some((c) => c.id === cid && c.tipo === tc)) {
       cid = (p.circuitos.find((c) => c.tipo === tc) || crearCircuito(p, tc)).id;
     }
     const pt = { id: uid(p, 'p'), tipo, x: pos.x, y: pos.y, circuito: cid };
-    if (TIPOS_PUNTO[tipo].va && tc === 'TUE') pt.va = TIPOS_PUNTO[tipo].va;
+    if (TIPOS_PUNTO[tipo].va && (tc === 'TUE' || tc === 'ACU' || tc === 'OCE')) pt.va = TIPOS_PUNTO[tipo].va;
     if (rotNueva != null) pt.rot = rotNueva;
     p.puntos.push(pt);
     nuevoId = pt.id;
@@ -399,18 +399,20 @@ function claveCirc() { return S.elecKind === 'cano' ? 'CANO' : (S.elecKind === '
 // Paleta de símbolos eléctricos ordenada por grupos (cada uno con su título y botones del mismo tamaño).
 const GRUPOS_PALETA = [
   ['Iluminación', ['luz', 'aplique']],
+  ['Ventilación', ['ventilador', 'ventiladorluz', 'extractor']],
   ['Comando', ['interruptor', 'combinacion']],
   ['Tomas', ['toma1', 'toma2']],
   ['Artefactos', ['aire', 'cocina']],
+  ['Circuitos específicos', ['cargaunica', 'cargaespecifica']],
   ['Tablero', ['tablero', 'seccional']],
   ['Canalización', ['cano']],
 ];
 const ETIQUETA_PALETA = {
-  luz: 'Boca de luz', aplique: 'Aplique', interruptor: 'Llave simple', combinacion: 'Combinación',
-  toma1: 'Toma simple', toma2: 'Toma doble', aire: 'Aire acond.', cocina: 'Cocina',
+  luz: 'Boca de luz', aplique: 'Aplique', ventilador: 'Ventilador', ventiladorluz: 'Vent. con luz', extractor: 'Extractor', interruptor: 'Llave simple', combinacion: 'Combinación',
+  toma1: 'Toma simple', toma2: 'Toma doble', cargaunica: 'Carga única', cargaespecifica: 'Carga OCE', aire: 'Aire acond.', cocina: 'Cocina',
   tablero: 'Principal', seccional: 'Seccional', cano: 'Caño',
 };
-const NOMBRE_COMPLETO = { aplique: 'Aplique de pared', combinacion: 'Llave de combinación', aire: 'Aire acondicionado', cocina: 'Cocina / horno', tablero: 'Tablero principal', seccional: 'Tablero seccional' };
+const NOMBRE_COMPLETO = { cargaunica: 'Carga única de conexión fija (ACU)', cargaespecifica: 'Otra carga específica (OCE)', aplique: 'Aplique de pared', combinacion: 'Llave de combinación', aire: 'Aire acondicionado', cocina: 'Cocina / horno', tablero: 'Tablero principal', seccional: 'Tablero seccional' };
 const ICONO_CANO = '<svg viewBox="-22 -22 44 44" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M-16 12 C -6 12, -4 -12, 16 -12"/></svg>';
 function actualizarPaleta() {
   const boton = (k) => `<button class="pbtn${k === S.elecKind ? ' on' : ''}" data-k="${k}" aria-pressed="${k === S.elecKind}" title="${esc(NOMBRE_COMPLETO[k] || ETIQUETA_PALETA[k] || (TIPOS_PUNTO[k] && TIPOS_PUNTO[k].nombre) || k)}">${k === 'cano' ? ICONO_CANO : iconoSVG(k)}<span>${esc(ETIQUETA_PALETA[k] || (TIPOS_PUNTO[k] && TIPOS_PUNTO[k].nombre) || k)}</span></button>`;
@@ -424,7 +426,7 @@ function actualizarPaleta() {
   if (S.elecKind !== 'cano') S.canoTrazo = [];
   const lista = tc === 'CANO' ? P().circuitos : circuitosDe(tc);
   let val = S.circSel[tc];
-  if (tc === 'TUE' && !val) val = '__nuevo';
+  if ((tc === 'TUE' || tc === 'ACU') && !val) val = '__nuevo';
   if (tc === 'CANO' && (!val || val === '__nuevo')) val = lista[0] ? lista[0].id : '';
   if (!val || (val !== '__nuevo' && !lista.some((c) => c.id === val))) val = lista[0] ? lista[0].id : '__nuevo';
   S.circSel[tc] = val;
@@ -814,7 +816,8 @@ function renderProps() {
     html = `<div class="fila"><strong>${t.nombre}</strong>
       <label>Circuito<select id="pCirc">${opts}${q.circuito && opts.includes(`value="${q.circuito}"`) ? '' : '<option value="" selected>(sin circuito)</option>'}</select></label>
       ${(ES_LUZ.has(q.tipo) || ES_LLAVE.has(q.tipo)) ? `<label>N.º<input id="pNum" type="text" maxlength="3" autocomplete="off" style="max-width:84px" placeholder="${esc(numerosDePuntos(p, modelo.derivados).get(q.id) || 'auto')}" value="${esc(q.num || '')}"></label>` : ''}
-      ${t.circuito === 'TUE' ? `<label>Potencia (VA)<input id="pVA" type="number" inputmode="numeric" step="100" value="${q.va ?? t.va}"></label>` : ''}
+      ${(t.circuito === 'ACU' || t.circuito === 'OCE') ? `<label>Carga<input id="pNombre" type="text" list="listaCargas" maxlength="28" placeholder="p. ej. Bomba de agua" value="${esc(q.nombre || '')}" style="max-width:170px"></label><datalist id="listaCargas">${CARGAS_ESPECIFICAS.map(([n]) => `<option value="${esc(n)}"></option>`).join('')}</datalist>` : ''}
+      ${(t.circuito === 'TUE' || t.circuito === 'ACU' || t.circuito === 'OCE') ? `<label>Potencia (VA)<input id="pVA" type="number" inputmode="numeric" step="100" value="${q.va ?? t.va}"></label>` : ''}
       <button class="btn" data-p="rotar">Girar 45°</button>
       <button class="btn peligro" data-p="borrar">Borrar</button></div>`;
   } else if (s.tipo === 'cota') {
@@ -921,6 +924,11 @@ props.addEventListener('change', (e) => {
     // Mismo número = la llave enciende esa luz. Vacío = número automático.
     const v = e.target.value.trim().slice(0, 3);
     modelo.mutar((p) => { const q = p.puntos.find((x) => x.id === s.id); if (v) q.num = v; else delete q.num; });
+    renderProps();
+  } else if (id === 'pNombre') {
+    // Al elegir una carga típica se propone su potencia (se puede cambiar después)
+    const v = e.target.value.trim().slice(0, 28), tipico = CARGAS_ESPECIFICAS.find(([n]) => n.toLowerCase() === v.toLowerCase());
+    modelo.mutar((p) => { const q = p.puntos.find((x) => x.id === s.id); if (v) q.nombre = v; else delete q.nombre; if (tipico) q.va = tipico[1]; });
     renderProps();
   } else if (id === 'pVA') {
     modelo.mutar((p) => { p.puntos.find((x) => x.id === s.id).va = Math.max(0, parseFloat(e.target.value) || 0); });

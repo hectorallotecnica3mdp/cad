@@ -3,8 +3,7 @@
 import { wallLength } from './geometry.js';
 import { ambienteDe, lucesDeLlave, analizarIluminacion } from './iluminacion.js';
 export { ambienteDe, lucesDeLlave, analizarIluminacion };
-import { CABLEADO_DEFECTO } from './rules.js';
-import { SECCIONES } from './rules.js';
+import { CABLEADO_DEFECTO, SECCIONES } from './rules.js';
 import { cuadroDeCargas } from './loads.js';
 
 export const ESPESOR = 15;
@@ -94,16 +93,6 @@ export function primitivasAbertura(m, o) {
 
 /** Primitivas del símbolo eléctrico, centradas en (0,0). */
 /** Simbolo de tomacorriente: arco tipo Omega con patas. */
-function omega(cx, r, pata) {
-  const a0 = (125 * Math.PI) / 180;
-  const px = r * Math.cos(a0), py = -1 + r * Math.sin(a0);
-  return [
-    { t: 'arc', cx, cy: -1, r, a0, delta: (290 * Math.PI) / 180 },
-    { t: 'line', x1: cx + px, y1: py, x2: cx + px - pata, y2: py },
-    { t: 'line', x1: cx - px, y1: py, x2: cx - px + pata, y2: py },
-  ];
-}
-
 /** Camino SVG (d) de una primitiva arc, escalada por k. */
 export function arcoSVG(pr, k = 1) {
   const x1 = pr.cx + pr.r * Math.cos(pr.a0), y1 = pr.cy + pr.r * Math.sin(pr.a0);
@@ -229,7 +218,12 @@ function puntoA(pts, s) {
 
 /** Cableado del circuito: texto de conductores y tipo de cano (editables, con valores por defecto). */
 export function cableadoCircuito(c) {
-  const d = CABLEADO_DEFECTO[c.tipo] || CABLEADO_DEFECTO.IUG;
+  let d = CABLEADO_DEFECTO[c.tipo] || CABLEADO_DEFECTO.IUG;
+  // ACU / OCE: el calibre lo elige el proyectista; si fijó la protección, la sección acompaña (la mínima que la soporta)
+  if ((c.tipo === 'ACU' || c.tipo === 'OCE') && c.proteccion > 0) {
+    const s = SECCIONES.find((x) => x.iz >= c.proteccion) || SECCIONES[SECCIONES.length - 1];
+    d = { ...d, cables: `2 x ${String(s.mm2).replace('.', ',')} + PE` };
+  }
   return { cables: (c.cables || '').trim() || d.cables, cano: (c.cano || '').trim() || d.cano };
 }
 
@@ -557,6 +551,43 @@ export function verificarCanos(p, derivados = []) {
   return res;
 }
 
+/** Boca de toma (IRAM 2010): arco abierto abajo, con patas horizontales (como una omega); TUE = con la mitad izquierda pintada. */
+function bocaToma(cx, r, y, lleno) {
+  const a0 = (140 * Math.PI) / 180, delta = (260 * Math.PI) / 180;
+  const px = r * Math.cos(a0), py = y + r * Math.sin(a0);
+  const out = [
+    { t: 'arc', cx, cy: y, r, a0, delta },
+    { t: 'line', x1: cx + px, y1: py, x2: cx + px - r * 0.55, y2: py },
+    { t: 'line', x1: cx - px, y1: py, x2: cx - px + r * 0.55, y2: py },
+  ];
+  // OJO: px es negativo (lado izquierdo): la pata izquierda va hacia afuera (x menor) y la derecha hacia afuera (x mayor)
+  out[1].x2 = cx + px - r * 0.55; out[2].x2 = cx - px + r * 0.55;
+  if (lleno) {
+    const pts = [[cx, y - r]];
+    for (let i = 0; i <= 10; i++) { const a = (3 * Math.PI) / 2 - ((3 * Math.PI) / 2 - a0) * (i / 10); pts.push([cx + r * Math.cos(a), y + r * Math.sin(a)]); }
+    pts.push([cx, py]);
+    out.push({ t: 'poly', pts });
+  }
+  return out;
+}
+
+/** Ventilador de techo: tres aspas (elipses) a 120° unidas en un cubo central; con luz, el cubo lleva el símbolo de la lámpara. */
+function ventilador(conLuz = false, k = 1) {
+  const hub = (conLuz ? 4.6 : 1.6) * k;
+  const prims = [{ t: 'circle', x: 0, y: 0, r: hub }];
+  if (conLuz) prims.push({ t: 'line', x1: -3.2, y1: -3.2, x2: 3.2, y2: 3.2 }, { t: 'line', x1: -3.2, y1: 3.2, x2: 3.2, y2: -3.2 });
+  const N = 18, a = 6.4 * k, b = 2.5 * k, d = (conLuz ? 10.6 : 7.2) * k;
+  for (const th of [-0.35, -0.35 + (2 * Math.PI) / 3, -0.35 + (4 * Math.PI) / 3]) {
+    const pts = [];
+    for (let i = 0; i < N; i++) {
+      const t = (2 * Math.PI * i) / N, ex = a * Math.cos(t), ey = b * Math.sin(t);
+      pts.push([d * Math.cos(th) + ex * Math.cos(th) - ey * Math.sin(th), d * Math.sin(th) + ex * Math.sin(th) + ey * Math.cos(th)]);
+    }
+    for (let i = 0; i < N; i++) { const p = pts[i], q = pts[(i + 1) % N]; prims.push({ t: 'line', x1: p[0], y1: p[1], x2: q[0], y2: q[1] }); }
+  }
+  return prims;
+}
+
 function simboloBase(tipo) {
   const sq = (h) => [
     { t: 'line', x1: -h, y1: -h, x2: h, y2: -h }, { t: 'line', x1: h, y1: -h, x2: h, y2: h },
@@ -578,9 +609,17 @@ function simboloBase(tipo) {
     case 'combinacion':
       return [{ t: 'circle', x: 0, y: 0, r: 5 }, { t: 'line', x1: 4, y1: -4, x2: 15, y2: -15 }, { t: 'line', x1: 15, y1: -15, x2: 20, y2: -12 }, { t: 'line', x1: -4, y1: 4, x2: -15, y2: 15 }, { t: 'line', x1: -15, y1: 15, x2: -20, y2: 12 }];
     case 'toma1':
-      return omega(0, 8, 4.5);
+      // TUG (IRAM 2010): arco abierto abajo con patas (omega)
+      return bocaToma(0, 8, 1, false);
     case 'toma2':
-      return [...omega(-6.5, 5.5, 2.5), ...omega(6.5, 5.5, 2.5)];
+      return [...bocaToma(-8.5, 6.5, 1, false), ...bocaToma(8.5, 6.5, 1, false)];
+    case 'ventilador':
+      return ventilador();
+    case 'ventiladorluz':
+      return ventilador(true);
+    case 'extractor':
+      // extractor de aire (cocina/baño): ventilador dentro de un círculo
+      return [{ t: 'circle', x: 0, y: 0, r: 11 }, ...ventilador(false, 0.68)];
     case 'tablero':
       // IRAM 2010: tablero de distribución principal (rectángulo con dos triángulos rellenos)
       return [...rect(), { t: 'poly', pts: [[-14, -8], [14, -8], [0, 0]] }, { t: 'poly', pts: [[-14, 8], [14, 8], [0, 0]] }];
@@ -588,9 +627,16 @@ function simboloBase(tipo) {
       // tablero de distribución secundaria (rectángulo con triángulo relleno)
       return [...rect(), { t: 'line', x1: -14, y1: 8, x2: 14, y2: -8 }, { t: 'poly', pts: [[-14, 8], [14, 8], [14, -8]] }];
     case 'aire':
-      return [...sq(10), { t: 'text', x: 0, y: 0, h: 8, s: 'AA' }];
+      // TUE (IRAM 2010): igual que la TUG con la mitad pintada; «AA» debajo
+      return [...bocaToma(0, 8, 1, true), { t: 'text', x: 0, y: 14, h: 5.5, s: 'AA' }];
+    case 'cargaunica':
+      // ACU (771): carga única de conexión fija — cuadrado con «M» (motor/bomba/ascensor/aire)
+      return [...sq(10), { t: 'circle', x: 0, y: 0, r: 5.5 }, { t: 'line', x1: -3, y1: 2.5, x2: 0, y2: -2.5 }, { t: 'line', x1: 0, y1: -2.5, x2: 3, y2: 2.5 }]; // «M» estilizada dentro del cuadrado
+    case 'cargaespecifica':
+      // OCE (771): otras cargas específicas de conexión fija
+      return [...sq(10), { t: 'line', x1: -10, y1: 10, x2: 10, y2: -10 }];
     case 'cocina':
-      return [...sq(10), { t: 'circle', x: 0, y: 0, r: 5 }];
+      return [...bocaToma(0, 8, 1, true), { t: 'text', x: 0, y: 14, h: 5.5, s: 'CO' }];
     default:
       return [{ t: 'circle', x: 0, y: 0, r: 8 }];
   }

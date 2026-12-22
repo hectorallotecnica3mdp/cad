@@ -272,14 +272,19 @@ export function dibujar(ctx, W, H, e) {
       ctx.beginPath();
       for (const pr of simbolo(q.tipo, q.rot)) if (pr.t !== 'text') prim(ctx, pr, esc, q.x, q.y);
       ctx.stroke();
+      for (const pr of simbolo(q.tipo, q.rot)) if (pr.t === 'poly') { ctx.beginPath(); prim(ctx, pr, esc, q.x, q.y); ctx.fill(); }
       if (q.tipo === 'interruptor' || q.tipo === 'combinacion') {
         // Punto de unión (caja) de la llave: es donde se conecta el caño, igual que el centro de una boca.
         ctx.beginPath(); ctx.arc(q.x, q.y, 5 * esc, 0, Math.PI * 2); ctx.fill();
         ctx.lineWidth = 1.6 / v.z; ctx.beginPath(); ctx.arc(q.x, q.y, 8 * esc, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 2 / v.z;
       }
 
-      if (q.tipo === 'aire') {
-        ctx.font = `bold ${8 * esc}px system-ui, sans-serif`; ctx.fillText('AA', q.x, q.y);
+      if (q.tipo === 'cargaunica' || q.tipo === 'cargaespecifica') {
+        ctx.font = `bold ${5.5 * esc}px system-ui, sans-serif`; ctx.fillText(q.tipo === 'cargaunica' ? 'ACU' : 'OCE', q.x, q.y + 17 * esc);
+        ctx.font = `${11 / v.z}px system-ui, sans-serif`;
+      }
+      if (q.tipo === 'aire' || q.tipo === 'cocina') {
+        ctx.font = `bold ${5.5 * esc}px system-ui, sans-serif`; ctx.fillText(q.tipo === 'aire' ? 'AA' : 'CO', q.x, q.y + 13 * esc);
         ctx.font = `${11 / v.z}px system-ui, sans-serif`;
       }
     }

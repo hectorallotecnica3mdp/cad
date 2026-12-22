@@ -16,6 +16,9 @@ export function contarPuntosEnAmbiente(p, amb) {
     const t = TIPOS_PUNTO[q.tipo];
     if (!t) continue;
     if (q.tipo === 'luz' || q.tipo === 'aplique') { iug++; luces++; }
+    if (q.tipo === 'ventilador') iug++;
+    if (q.tipo === 'extractor') iug++;
+    if (q.tipo === 'ventiladorluz') { iug++; luces++; } // boca de techo del circuito de iluminación
     if (q.tipo === 'interruptor' || q.tipo === 'combinacion') interruptores++;
     if (t.circuito === 'TUG') { tug++; modulos += t.modulos; }
     if (t.circuito === 'TUE') tue++;
@@ -97,7 +100,12 @@ export function revisarProyecto(p, derivados) {
   // --- Circuitos: límites ---
   for (const f of cuadro.filas) {
     if (f.bocas > f.maxBocas) {
-      falta(`Circuito ${f.nombre}: ${f.bocas} bocas, el máximo es ${f.maxBocas}. Dividilo en dos circuitos.`, 'AEA 90364-7-770 (máx. 15 bocas por circuito)', { tipo: 'circuito', id: f.id });
+      falta(f.tipo === 'ACU'
+        ? `Circuito ${f.nombre} (ACU): alimenta una única carga sin derivaciones y tiene ${f.bocas}. Pasá las demás a otro circuito ACU o a un OCE.`
+        : `Circuito ${f.nombre}: ${f.bocas} bocas, el máximo es ${f.maxBocas}. Dividilo en dos circuitos.`, f.tipo === 'ACU' ? 'AEA 90364-7-771 (ACU: carga única)' : 'AEA 90364-7-770 (máx. 15 bocas por circuito)', { tipo: 'circuito', id: f.id });
+    }
+    if ((f.tipo === 'ACU' || f.tipo === 'OCE') && f.bocas > 0) {
+      aviso(`Circuito ${f.nombre} (${f.tipo}): el calibre y la sección quedan a cargo del proyectista. Verificá ${f.proteccion} A con cable de ${f.seccion} mm² para ${fmt(f.va)} VA.`, 'AEA 90364-7-771', { tipo: 'circuito', id: f.id }, `proy-${f.id}`);
     }
     if (f.excede) {
       falta(`Circuito ${f.nombre}: la corriente (${fmt(f.corriente)} A) supera la protección máxima de un circuito ${f.tipo}. Dividí la carga.`, `Máx. ${TIPOS_CIRCUITO[f.tipo].maxProt} A`, { tipo: 'circuito', id: f.id });

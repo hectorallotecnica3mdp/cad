@@ -2,9 +2,10 @@
 import { cuadroDeCargas } from './loads.js';
 import { analizarIluminacion, ambienteDe } from './plano.js';
 import { nombreAmbiente } from './rules.js';
+import { valoresEDT } from './edt.js';
 
 export const URL_SED = 'https://tecnica3mardel.github.io/SED/';
-const TIPOS_SED = ['luz', 'aplique', 'interruptor', 'combinacion', 'toma1', 'toma2', 'aire', 'cocina'];
+const TIPOS_SED = ['luz', 'aplique', 'ventilador', 'ventiladorluz', 'extractor', 'interruptor', 'combinacion', 'toma1', 'toma2', 'aire', 'cocina', 'cargaunica', 'cargaespecifica'];
 
 export function descriptorSED(p, derivados = []) {
   const ilum = analizarIluminacion(p, derivados);
@@ -40,7 +41,7 @@ export function descriptorSED(p, derivados = []) {
   // Tomas y artefactos: nombre del ambiente; las tomas, además, un número correlativo dentro de cada ambiente (de arriba a abajo y de izquierda a derecha).
   const todas = [];
   for (const c of circuitos) for (const q of c.puntos) {
-    if (!['toma1', 'toma2', 'aire', 'cocina'].includes(q.tipo)) continue;
+    if (!['toma1', 'toma2', 'aire', 'cocina', 'cargaunica', 'cargaespecifica'].includes(q.tipo)) continue;
     const a = ambienteDe(q, derivados);
     const nombre = a && (a.nombre || (a.tipo ? nombreAmbiente(a.tipo) : ''));
     if (nombre) { q.ambiente = nombre; todas.push(q); }
@@ -54,6 +55,8 @@ export function descriptorSED(p, derivados = []) {
   return {
     v: 2, nombre: p.nombre || 'Proyecto', sistema: cuadro.trifasico ? 'tri' : 'mono',
     general: cuadro.general, diferencial: cuadro.diferencial, circuitos,
+    // DPS del esquema del tablero (EDT): protector contra sobretensiones con su termomagnética, aguas arriba del diferencial.
+    ...(valoresEDT(p).dps ? { dps: { a: valoresEDT(p).dpsA, kA: valoresEDT(p).dpsKA, curva: valoresEDT(p).curva } } : {}),
   };
 }
 

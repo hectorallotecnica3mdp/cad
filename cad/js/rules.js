@@ -54,6 +54,10 @@ export const TIPOS_CIRCUITO = {
   IUG: { nombre: 'Iluminación de uso general', maxBocas: 15, minProt: 10, maxProt: 16 },
   TUG: { nombre: 'Tomacorrientes de uso general', maxBocas: 15, minProt: 16, maxProt: 20 },
   TUE: { nombre: 'Tomacorrientes de uso especial', maxBocas: 15, minProt: 16, maxProt: 32 },
+  // AEA 90364-7-771: circuitos específicos de conexión fija. El calibre queda a cargo del proyectista (se admite hasta 63 A);
+  // ACU alimenta una única carga sin derivaciones; OCE, cargas no comprendidas en los demás tipos, sin límite de bocas.
+  ACU: { nombre: 'Alimentación de carga única', maxBocas: 1, minProt: 6, maxProt: 63, proyectista: true },
+  OCE: { nombre: 'Otros circuitos específicos', maxBocas: Infinity, minProt: 6, maxProt: 63, proyectista: true },
 };
 
 // Calibres normalizados de termomagnéticas [aproximado: serie comercial común].
@@ -108,6 +112,11 @@ export const TIPOS_PUNTO = {
   aplique: { nombre: 'Aplique de pared', corto: 'Aplique', circuito: 'IUG', boca: true, modulos: 0, va: 60 },
   interruptor: { nombre: 'Interruptor', corto: 'Int.', circuito: 'IUG', boca: false, modulos: 0, va: 0 },
   combinacion: { nombre: 'Llave de combinación', corto: 'Comb.', circuito: 'IUG', boca: false, modulos: 0, va: 0 },
+  ventilador: { nombre: 'Ventilador de techo', corto: 'Vent.', circuito: 'IUG', boca: true, modulos: 0, va: 75 }, // [aproximado]
+  ventiladorluz: { nombre: 'Ventilador de techo con luz', corto: 'Vent.+luz', circuito: 'IUG', boca: true, modulos: 0, va: 135 }, // 75 + 60 [aproximado]
+  extractor: { nombre: 'Extractor de aire', corto: 'Extr.', circuito: 'IUG', boca: true, modulos: 0, va: 80 }, // [aproximado]
+  cargaunica: { nombre: 'Carga única (ACU)', corto: 'ACU', circuito: 'ACU', boca: true, modulos: 0, va: 1500 }, // [aproximado]
+  cargaespecifica: { nombre: 'Carga específica (OCE)', corto: 'OCE', circuito: 'OCE', boca: true, modulos: 0, va: 1000 }, // [aproximado]
   toma1: { nombre: 'Tomacorriente simple', corto: 'Toma', circuito: 'TUG', boca: true, modulos: 1, va: 0 },
   toma2: { nombre: 'Tomacorriente doble', corto: 'Toma x2', circuito: 'TUG', boca: true, modulos: 2, va: 0 },
   aire: { nombre: 'Aire acondicionado', corto: 'A/A', circuito: 'TUE', boca: true, modulos: 0, va: 2500 }, // [aproximado]
@@ -115,7 +124,7 @@ export const TIPOS_PUNTO = {
 };
 
 /** Luces (centros y apliques) y llaves que las comandan. */
-export const ES_LUZ = new Set(['luz', 'aplique']);
+export const ES_LUZ = new Set(['luz', 'aplique', 'ventilador', 'ventiladorluz', 'extractor']);
 export const ES_LLAVE = new Set(['interruptor', 'combinacion']);
 
 // ---- Tipos de ambiente ---------------------------------------------------
@@ -215,7 +224,15 @@ export const CABLEADO_DEFECTO = {
   IUG: { cables: '2 x 1,5 + PE', cano: 'RS16' },
   TUG: { cables: '2 x 2,5 + PE', cano: 'RS19' },
   TUE: { cables: '2 x 2,5 + PE', cano: 'RS19' },
+  ACU: { cables: '2 x 2,5 + PE', cano: 'RS19' },
+  OCE: { cables: '2 x 2,5 + PE', cano: 'RS19' },
 };
+
+/** Cargas típicas de los circuitos específicos (771): nombre sugerido y potencia aproximada en VA. */
+export const CARGAS_ESPECIFICAS = [
+  ['Bomba de agua', 750], ['Bomba de pileta', 1100], ['Ascensor', 5500], ['Portón automático', 500], ['Aire acondicionado', 2500],
+  ['Termotanque eléctrico', 1500], ['Horno eléctrico', 3000], ['Lavarropas', 2000], ['Taller (máquina)', 2200], ['Cortina motorizada', 200],
+];
 export const TIPOS_CABLES = ['2 x 1,5 + PE', '2 x 2,5 + PE', '2 x 4 + PE', '2 x 6 + PE', '2 x 10 + PE'];
 // Caños según la designación de uso en obra, en los diámetros exteriores normalizados
 // (16, 19, 22, 25, 32, 38 y 51 mm = 5/8" a 2"):

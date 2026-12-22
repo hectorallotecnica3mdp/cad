@@ -143,6 +143,7 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
       if (pr.t === 'line') g.push(`<line x1="${n2(pr.x1 * k)}" y1="${n2(pr.y1 * k)}" x2="${n2(pr.x2 * k)}" y2="${n2(pr.y2 * k)}"/>`);
       else if (pr.t === 'arc') g.push(`<path d="${arcoSVG(pr, k)}"/>`);
       else if (pr.t === 'circle') g.push(`<circle cx="${n2(pr.x * k)}" cy="${n2(pr.y * k)}" r="${n2(pr.r * k)}"/>`);
+      else if (pr.t === 'poly') g.push(`<polygon points="${pr.pts.map(([x, y]) => `${n2(x * k)},${n2(y * k)}`).join(' ')}" fill="#000"/>`);
       else if (pr.t === 'text') g.push(`<text x="${n2(pr.x * k)}" y="${n2(pr.y * k)}" font-size="${n2(pr.h * k)}" text-anchor="middle" dominant-baseline="middle" fill="#000" stroke="none">${esc(pr.s)}</text>`);
     }
     out.push(`<g transform="translate(${cx} ${cy})" stroke="#000" stroke-width="0.25" fill="none">${g.join('')}</g>`);
