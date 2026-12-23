@@ -16,6 +16,7 @@ import { montarCinta } from './cinta.js';
 import { montarEDT } from './edt-ui.js';
 import { generarEDT } from './edt.js';
 import { armarSugerencia } from './sugerencia.js';
+import { generarDAE, ALTURA_MURO } from './modelo3d.js';
 import { EXTENSIONES, normalizarExtension, nombreConExtension, extensionPreferida, recordarExtension, guardarComo, guardarEn, abrirArchivo } from './archivo.js';
 import { ESCALAS, escalaSugerida, ajusteEscala, generarSVGPagina, htmlCuadroCargas } from './print.js';
 
@@ -939,12 +940,20 @@ props.addEventListener('change', (e) => {
 // ---------- diálogos ----------
 function cerrarDialogos() { $$('dialog[open]').forEach((d) => d.close()); }
 function abrir(id) { cerrarDialogos(); $(id).showModal(); }
+// ---------- exportar 3D ----------
+$('#m3dExportar').addEventListener('click', () => {
+  const altura = Math.min(500, Math.max(200, Number($('#m3dAltura').value) || ALTURA_MURO));
+  modelo.mutar((p) => { p.config = { ...(p.config || {}), altura3d: altura }; });
+  descargar(`${nombreArchivo()}.dae`, generarDAE(P(), { altura, muebles: $('#m3dMuebles').checked, electrico: $('#m3dElec').checked, canos: $('#m3dCanos').checked, derivados: modelo.derivados }), 'model/vnd.collada+xml');
+  $('#dlg3D').close(); toast('Modelo 3D exportado (.dae, unidades: cm). En SketchUp: Archivo ▸ Importar.');
+});
+$('#m3dCerrar').addEventListener('click', () => $('#dlg3D').close());
 // ---------- sugerencias ----------
 function datosSugerencia() {
   const msg = $('#sugMsg').value.trim();
   if (!msg) { $('#sugEstado').textContent = 'Escribí primero tu mensaje.'; $('#sugMsg').focus(); return null; }
   return armarSugerencia({ tipo: $('#sugTipo').value, mensaje: msg, de: $('#sugDe').value, datos: $('#sugDatos').checked,
-    version: '1.4.11', pestana: 'CAD', pantalla: `${innerWidth}x${innerHeight}`, agente: navigator.userAgent });
+    version: '1.4.14', pestana: 'CAD', pantalla: `${innerWidth}x${innerHeight}`, agente: navigator.userAgent });
 }
 $('#sugGmail').addEventListener('click', () => { const s = datosSugerencia(); if (!s) return; window.open(s.gmail, '_blank', 'noopener'); $('#sugEstado').textContent = 'Se abrió Gmail con el mensaje listo: revisalo y tocá Enviar allá.'; });
 $('#sugMailto').addEventListener('click', () => { const s = datosSugerencia(); if (!s) return; window.open(s.mailto, '_blank'); $('#sugEstado').textContent = 'Se abrió tu programa de correo con el mensaje listo. Si no pasó nada, usá «Abrir en Gmail» o «Copiar mensaje» y escribí a tecnica3mdp@gmail.com.'; });
@@ -1011,6 +1020,7 @@ async function ejecutarAccion(acc) {
     case 'circuitos': abrirCircuitos(); break;
     case 'ajustes': abrirAjustes(); break;
     case 'pdf': abrirPdf(); break;
+    case 'modelo3d': $('#m3dAltura').value = P().config?.altura3d || ALTURA_MURO; abrir('#dlg3D'); break;
     case 'dxf': descargar(`${nombreArchivo()}.dxf`, generarDXF(P(), modelo.derivados), 'application/dxf'); toast('DXF exportado (unidades: cm)'); break;
     case 'edt': vistaEDT.mostrar('edt'); break;
     case 'sed': { const u = urlSED(P(), modelo.derivados); if (!u) toast('Asigná puntos eléctricos a circuitos antes de abrir el tablero'); else abrirEnSED(u); break; }

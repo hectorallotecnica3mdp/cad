@@ -207,6 +207,17 @@
     <iframe id="manualFrame" title="Manual de uso"></iframe>
   </div></dialog>
 
+  <dialog id="dlg3D"><div class="dlg">
+    <h2>Exportar 3D para SketchUp</h2>
+    <p class="ayuda">Genera un archivo COLLADA (.dae) en centímetros: muros con sus aberturas cortadas, vidrios, pisos por ambiente, y opcionalmente muebles e instalación. Cada cosa queda en su propio grupo.</p>
+    <label>Altura de los muros (cm)<input id="m3dAltura" type="number" min="200" max="500" step="5" value="260"></label>
+    <label class="chk"><input id="m3dMuebles" type="checkbox" checked>Incluir muebles (como volúmenes simples)</label>
+    <label class="chk"><input id="m3dElec" type="checkbox" checked>Incluir puntos de la instalación a su altura, un grupo por circuito</label>
+    <label class="chk"><input id="m3dCanos" type="checkbox" checked>Incluir cañerías (techo en iluminación; en tomas, pegadas al muro y a distinta altura por circuito)</label>
+    <p class="ayuda">Puertas: 2,05 m. Ventanas: de 0,90 a 2,10 m. Tomas a 0,30 m, llaves a 1,10 m; luces en cajas octogonales de techo; cajas de pared del lado del ambiente.</p>
+    <div class="fila"><button class="btn primario" id="m3dExportar" type="button">Exportar .dae</button><button class="btn" id="m3dCerrar" type="button">Cerrar</button></div>
+  </div></dialog>
+
   <dialog id="dlgSugerencia"><div class="dlg">
     <h2>Enviar sugerencia</h2>
     <p class="ayuda">Contanos qué mejorarías, qué falló o qué te gustaría que haga el programa. Se abre tu correo con el mensaje ya escrito y lo enviás vos.</p>
@@ -226,7 +237,7 @@
   <dialog id="dlgAcerca"><div class="dlg">
     <h2>Acerca de CAD Eléctrico y SED</h2>
     <p>CAD de instalación eléctrica domiciliaria, simulador de tablero (SED) y esquema de tablero (EDT), para aprender y enseñar.</p>
-    <p><b>Versión 1.4.11</b></p>
+    <p><b>Versión 1.4.14</b></p>
     <p><b>Autor y desarrollo:</b><br>Héctor O. Allo<br>Técnico Mecánico Electricista<br>Docente de EEST N.º 3, EEST N.º 5 y EMFP N.º 5</p>
     <p class="ayuda">Herramienta de aprendizaje: no reemplaza el proyecto de un instalador matriculado. Símbolos y valores basados en AEA 90364 e IRAM 2010, aproximados.</p>
     <form method="dialog"><button class="btn cerrar">Cerrar</button></form>

@@ -15,7 +15,7 @@ const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n]}</sv
 const CAPAS = [['muros', 'Muros'], ['cotas', 'Cotas'], ['ambientes', 'Ambientes'], ['electrico', 'Eléctrico'], ['canos', 'Caños'], ['muebles', 'Muebles']];
 
 const MENUS = [
-  { id: 'archivo', texto: 'Archivo', botones: [['nuevo', 'Nuevo', 'svg:nuevo'], ['abrir', 'Abrir', 'svg:abrir'], ['guardar', 'Guardar', 'svg:guardar'], ['guardarComo', 'Guardar como…', 'svg:guardarComo'], ['pdf', 'Imprimir / PDF', 'svg:imprimir'], ['dxf', 'Exportar DXF', '📐'], ['ejemplo', 'Ejemplo', '🏠']] },
+  { id: 'archivo', texto: 'Archivo', botones: [['nuevo', 'Nuevo', 'svg:nuevo'], ['abrir', 'Abrir', 'svg:abrir'], ['guardar', 'Guardar', 'svg:guardar'], ['guardarComo', 'Guardar como…', 'svg:guardarComo'], ['pdf', 'Imprimir / PDF', 'svg:imprimir'], ['dxf', 'Exportar DXF', '📐'], ['modelo3d', 'Exportar 3D (SketchUp)', '🧊'], ['ejemplo', 'Ejemplo', '🏠']] },
   { id: 'dibujo', texto: 'Dibujo', herramientas: [['sel', 'Elegir', '👆'], ['muro', 'Muro', '🧱'], ['puerta', 'Puerta', '🚪'], ['ventana', 'Ventana', '🪟'], ['elec', 'Eléctrico', '💡'], ['mueble', 'Mueble', '🛋️'], ['cota', 'Cota', '📏'], ['borrar', 'Borrar', '🗑️']] },
   { id: 'instalacion', texto: 'Instalación', botones: [['circuitos', 'Circuitos', '🔌'], ['cuadro', 'Cuadro de cargas', '📊'], ['materiales', 'Materiales', '🧰'], ['sed', 'Ver en SED', '⚡'], ['edt', 'Ver en EDT', '🗂']] },
   { id: 'capas', texto: 'Capas', capas: true },

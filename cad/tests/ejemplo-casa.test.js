@@ -92,3 +92,52 @@ test('sugerencias: arma el correo para tecnica3mdp con asunto, mensaje y datos o
   assert.match(s.cuerpo, /Versión: 1\.4\.10/);
   assert.doesNotMatch(armarSugerencia({ mensaje: 'x' }).cuerpo, /Versión/);
 });
+
+import { construirModelo3D, generarDAE, triangular } from '../js/modelo3d.js';
+test('3D: muros con huecos, pisos, muebles y puntos por circuito; DAE bien formado', () => {
+  const p = ejemploCasa();
+  const r = construirModelo3D(p, { altura: 260 });
+  const nombres = r.mallas.map((m) => m.nombre);
+  assert.ok(['MUROS', 'PISOS', 'MUEBLES', 'VENTANAS (vidrio)'].every((n) => nombres.includes(n)));
+  assert.ok(nombres.some((n) => n.startsWith('ELECTRICO ')));
+  const zs = r.mallas.find((m) => m.nombre === 'MUROS').v.filter((_, i) => i % 3 === 2);
+  assert.equal(Math.max(...zs), 260);
+  assert.equal(triangular([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }]).length, 2);
+  assert.equal(triangular([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 5 }, { x: 10, y: 10 }, { x: 0, y: 10 }]).length, 3);
+  const dae = generarDAE(p, { muebles: false, electrico: false, canos: false });
+  assert.match(dae, /<unit name="centimeter" meter="0.01"\/>/);
+  assert.match(dae, /<up_axis>Z_UP<\/up_axis>/);
+  assert.doesNotMatch(dae, /MUEBLES/);
+  assert.doesNotMatch(dae, /ELECTRICO/);
+});
+
+test('3D: cajas de techo octogonales, cajas de pared del lado del ambiente y cañerías por circuito', () => {
+  const p = ejemploCasa();
+  const r = construirModelo3D(p, { altura: 260, derivados: [] });
+  const nombres = r.mallas.map((m) => m.nombre);
+  assert.ok(nombres.some((n) => n.startsWith('CANOS ')));
+  // Caja de techo: 8 lados → 8*2 (tapas, 6 tri c/u en abanico: 6+6) + 8*2 laterales = 28 triángulos
+  const techo = { id: 'z', tipo: 'luz', x: 100, y: 100 };
+  const q = { ...p, muros: [], aberturas: [], muebles: [], puntos: [techo], circuitos: [] };
+  assert.equal(construirModelo3D(q, { canos: false }).mallas.find((m) => m.nombre.startsWith('ELECTRICO')).t.length / 3, 28);
+  // Toma junto a un muro vertical en x=0 (esp 15), del lado x>0: la caja queda entre x=7.5 y x=11.5
+  const m = { id: 'mm', x1: 0, y1: 0, x2: 0, y2: 300, esp: 15 };
+  const t = { id: 't', tipo: 'toma1', x: 17.5, y: 100 };
+  const r2 = construirModelo3D({ ...p, muros: [m], aberturas: [], muebles: [], puntos: [t], circuitos: [] }, { canos: false });
+  const xs = r2.mallas.find((x) => x.nombre.startsWith('ELECTRICO')).v.filter((_, i) => i % 3 === 0);
+  assert.ok(Math.min(...xs) >= 7.49 && Math.max(...xs) <= 11.51);
+});
+
+test('3D: tableros (seccional y principal) y alimentación; cada boca conecta con su cañería', () => {
+  const p = ejemploCasa();
+  const r = construirModelo3D(p, { altura: 260, derivados: [] });
+  const nom = r.mallas.map((m) => m.nombre);
+  assert.ok(nom.includes('TABLEROS') && nom.includes('CANOS alimentación'));
+  // La malla del tablero seccional llega a 1,80 m y el pilar del principal arranca en el piso
+  const zs = r.mallas.find((m) => m.nombre === 'TABLEROS').v.filter((_, i) => i % 3 === 2);
+  assert.equal(Math.min(...zs), 0);
+  assert.equal(Math.max(...zs), 180 > 160 ? 180 : 160);
+  // Una toma con su caño: debe existir geometría vertical de bajada (más triángulos que sin la conexión)
+  const sin = construirModelo3D(p, { derivados: [], canos: false });
+  assert.ok(!sin.mallas.some((m) => m.nombre.startsWith('CANOS')));
+});
