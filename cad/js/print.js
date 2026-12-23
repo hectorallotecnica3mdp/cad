@@ -1,5 +1,5 @@
 // Exportación a PDF a escala: genera páginas A4 (SVG en mm) para imprimir / "Guardar como PDF".
-import { arcoSVG, canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
+import { arcoSVG, canos, canosConectores, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
 import { primitivasMuebleMundo } from './muebles.js';
 import { bbox } from './geometry.js';
 import { nombreAmbiente, gradoPorSuperficie, PROTECCIONES, SECCIONES, DIFERENCIALES } from './rules.js';
@@ -113,7 +113,7 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
     }
     out.push(`<text x="${n2(tx)}" y="${n2(ty)}" font-size="2.4" text-anchor="middle" dominant-baseline="middle" transform="rotate(${n2(ang)} ${n2(tx)} ${n2(ty)})" fill="#000">${esc(c.texto)}</text>`);
   }
-  if (cap.canos !== false) for (const c of canos(p, derivados)) {
+  if (cap.canos !== false) for (const c of canosConectores(p, derivados)) {
     const d = c.tramos.map((tr) => 'M' + tr.map((q) => `${X(q.x)} ${Y(q.y)}`).join(' L')).join(' ');
     out.push(`<path d="${d}" fill="none" stroke="#000" stroke-width="0.2" stroke-dasharray="1.2 0.6"/>`);
     for (const e of c.etiquetas || []) {

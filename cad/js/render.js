@@ -1,5 +1,5 @@
 // Dibujo en Canvas 2D y pruebas de impacto (hit-testing).
-import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, intervaloAbertura, puntosCurvaCano, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
+import { canos, canosConectores, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, intervaloAbertura, puntosCurvaCano, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
 import { primitivasMueble } from './muebles.js';
 import { projectOnSegment, pointInPolygon } from './geometry.js';
 import { nombreAmbiente } from './rules.js';
@@ -201,7 +201,7 @@ export function dibujar(ctx, W, H, e) {
   if (cap.canos !== false) {
     ctx.save();
     ctx.lineWidth = 2.2 / v.z; ctx.lineJoin = 'round'; ctx.setLineDash([9 / v.z, 4 / v.z]);
-    for (const k of canos(p, derivados)) {
+    for (const k of canosConectores(p, derivados)) {
       ctx.strokeStyle = k.color; ctx.globalAlpha = 0.9; ctx.beginPath();
       for (const tr of k.tramos) { ctx.moveTo(tr[0].x, tr[0].y); for (let i = 1; i < tr.length; i++) ctx.lineTo(tr[i].x, tr[i].y); }
       ctx.stroke();

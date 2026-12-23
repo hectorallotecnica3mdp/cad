@@ -1,7 +1,7 @@
 // Exportación 3D (COLLADA .dae) para SketchUp. Unidades: cm, eje Z hacia arriba.
 // En pantalla Y crece hacia abajo: se invierte (y → -y) para que el modelo no salga espejado.
 import { detectRooms } from './geometry.js';
-import { dirMuro, intervaloAbertura, ESPESOR, canos } from './plano.js';
+import { dirMuro, intervaloAbertura, ESPESOR, canosConectores, anguloConector } from './plano.js';
 import { TIPOS_PUNTO } from './rules.js';
 
 export const ALTURA_MURO = 260;
@@ -62,15 +62,17 @@ function rect(m, s0, s1, esp) {
   return [[A[0] + n.x * h, A[1] + n.y * h], [B[0] + n.x * h, B[1] + n.y * h], [B[0] - n.x * h, B[1] - n.y * h], [A[0] - n.x * h, A[1] - n.y * h]].map(([x, y]) => mundo(x, y));
 }
 
-/** Arma las mallas del modelo. opciones: { altura, muebles, electrico } */
+/** Arma las mallas del modelo. opciones: { altura, muros, muebles, electrico, canos, derivados } */
 export function construirModelo3D(p, opciones = {}) {
   const H = Number(opciones.altura) > 100 ? Number(opciones.altura) : ALTURA_MURO;
   const mallas = [];
   const nueva = (nombre, material) => { const m = new Malla(nombre, material); mallas.push(m); return m; };
 
   // Muros: tramos llenos, y dintel / antepecho sobre cada abertura. Los extremos se alargan medio espesor para cerrar las esquinas.
-  const muros = nueva('MUROS', 'muro'), vidrio = nueva('VENTANAS (vidrio)', 'vidrio');
-  for (const m of p.muros) {
+  // Con opciones.muros === false no se generan muros ni vidrios (el resto del modelo no cambia de lugar).
+  const conMuros = opciones.muros !== false;
+  const muros = conMuros ? nueva('MUROS', 'muro') : null, vidrio = conMuros ? nueva('VENTANAS (vidrio)', 'vidrio') : null;
+  for (const m of conMuros ? p.muros : []) {
     const { L } = dirMuro(m);
     const esp = m.esp || ESPESOR, ext = esp / 2;
     const caja = (s0, s1, z0, z1) => {
@@ -138,7 +140,7 @@ export function construirModelo3D(p, opciones = {}) {
       if (mejor && mejor.d < 40) {
         const { m, t, lado } = mejor, { u, n } = dirMuro(m), cara = (m.esp || ESPESOR) / 2, fondo = 4;
         const pt = (s, o) => mundo(m.x1 + u.x * s + n.x * lado * o, m.y1 + u.y * s + n.y * lado * o);
-        malla.prisma([pt(t - 5, cara), pt(t + 5, cara), pt(t + 5, cara + fondo), pt(t - 5, cara + fondo)], z - 3.5, z + 3.5);
+        malla.prisma([pt(t - 7.5, cara), pt(t + 7.5, cara), pt(t + 7.5, cara + fondo), pt(t - 7.5, cara + fondo)], z - 3.5, z + 3.5);
       } else {
         const [x, y] = mundo(q.x, q.y);
         malla.prisma([[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], z - 3.5, z + 3.5);
@@ -204,7 +206,7 @@ export function construirModelo3D(p, opciones = {}) {
     };
     const circs = p.circuitos || [];
     const noIUG = circs.filter((c) => c.tipo !== 'IUG');
-    const todos = canos(p, opciones.derivados || []);
+    const todos = canosConectores(p, opciones.derivados || []);
     const conCirc = todos.filter((k) => circs.some((c) => c.id === k.circuito));
     conCirc.forEach((k, idx) => {
       const c = circs.find((x) => x.id === k.circuito);
@@ -217,13 +219,22 @@ export function construirModelo3D(p, opciones = {}) {
       // Cada boca del circuito se une al vértice más cercano de su cañería: tramo horizontal hasta la caja y bajada hasta su altura.
       for (const q of p.puntos || []) {
         if (q.circuito !== c.id || !TIPOS_PUNTO[q.tipo]) continue;
-        let v = null;
-        for (const w of vertices) { const d = Math.hypot(w.x - q.x, w.y - q.y); if (!v || d < v.d) v = { d, w }; }
-        if (!v || v.d > 90) continue;
-        let destino = q;
-        if (!TECHO.has(q.tipo)) { const info = muroCercano(q); if (info && info.d < 40) destino = enCara(info, W); }
-        tubo(malla, v.w, destino, zRun);
-        baja(malla, destino, zRun, zPunto(q));
+        // Cada caño que llega usa uno de los 5 conectores de la caja: sube o baja por el suyo y no se superponen.
+        const llegadas = vertices.filter((w) => w.punto === q.id);
+        const info = TECHO.has(q.tipo) ? null : muroCercano(q);
+        const enMuro = info && info.d < 40;
+        const conectores = llegadas.length ? llegadas : [null];
+        for (const w of conectores) {
+          const k = w ? w.slot : 2;
+          let destino;
+          if (TECHO.has(q.tipo)) { const a = anguloConector(k); destino = { x: q.x + 4.2 * Math.cos(a), y: q.y + 4.2 * Math.sin(a) }; }
+          else if (enMuro) destino = enCara(info, W, (k - 2) * 2.8);
+          else destino = { x: q.x + (k - 2) * 2.8, y: q.y };
+          let origen = w;
+          if (!origen) { for (const v of vertices) { const d = Math.hypot(v.x - q.x, v.y - q.y); if (!origen || d < origen.d) origen = { d, ...v }; } if (!origen || origen.d > 90) continue; }
+          tubo(malla, origen, destino, zRun);
+          baja(malla, destino, zRun, zPunto(q));
+        }
       }
       // Salida del tablero: el caño sube o baja hasta el tablero; cada circuito a su costado para no superponerse.
       if (zTab && vertices.length) {

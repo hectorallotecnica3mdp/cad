@@ -141,3 +141,13 @@ test('3D: tableros (seccional y principal) y alimentación; cada boca conecta co
   const sin = construirModelo3D(p, { derivados: [], canos: false });
   assert.ok(!sin.mallas.some((m) => m.nombre.startsWith('CANOS')));
 });
+
+test('3D: opción sin paredes quita MUROS y VENTANAS y deja el resto', async () => {
+  const { construirModelo3D } = await import('../js/modelo3d.js');
+  const p = ejemploCasa();
+  const con = construirModelo3D(p, {}).mallas.map((m) => m.nombre);
+  const sin = construirModelo3D(p, { muros: false }).mallas.map((m) => m.nombre);
+  assert.ok(con.includes('MUROS') && con.includes('PISOS'));
+  assert.ok(!sin.includes('MUROS') && !sin.some((n) => n.startsWith('VENTANAS')));
+  assert.ok(sin.includes('PISOS') && sin.some((n) => n.startsWith('CANOS')));
+});

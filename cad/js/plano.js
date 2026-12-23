@@ -477,6 +477,52 @@ export function canos(p, derivados = []) {
   return out;
 }
 
+/** Cada caja tiene 5 conectores (bocas de entrada) a 72°: cada caño que llega usa el suyo y no se juntan. */
+export const CONECTORES = 5;
+export const RADIO_CONECTOR = 10;
+export const anguloConector = (k) => -Math.PI / 2 + (k * 2 * Math.PI) / CONECTORES;
+
+/**
+ * Igual que canos(), pero los extremos que llegan a una caja se reparten entre sus 5 conectores (radio RADIO_CONECTOR).
+ * Cada extremo repartido lleva `punto` (id de la caja), `slot` (0–4) y `ang`. Es solo para dibujar y exportar:
+ * la edición de caños sigue usando canos().
+ */
+export function canosConectores(p, derivados = []) {
+  const clon = canos(p, derivados).map((k) => ({ ...k, tramos: k.tramos.map((t) => t.map((q) => ({ ...q }))) }));
+  const porPunto = new Map();
+  for (const k of clon) {
+    if (!k.circuito) continue;
+    const pts = p.puntos.filter((q) => q.circuito === k.circuito);
+    for (const t of k.tramos) {
+      if (t.length < 2) continue;
+      for (const fin of [0, t.length - 1]) {
+        const e = t[fin];
+        let mejor = null;
+        for (const q of pts) { const d = Math.hypot(e.x - q.x, e.y - q.y); if (!mejor || d < mejor.d) mejor = { d, q }; }
+        if (!mejor || mejor.d > 30) continue;
+        const vecino = t[fin === 0 ? Math.min(3, t.length - 1) : Math.max(t.length - 4, 0)];
+        const lista = porPunto.get(mejor.q.id) || [];
+        lista.push({ t, fin, q: mejor.q, ang: Math.atan2(vecino.y - mejor.q.y, vecino.x - mejor.q.x) });
+        porPunto.set(mejor.q.id, lista);
+      }
+    }
+  }
+  const dif = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  for (const lista of porPunto.values()) {
+    lista.sort((a, b) => a.ang - b.ang);
+    const libres = new Set([0, 1, 2, 3, 4]);
+    for (const it of lista) {
+      if (!libres.size) for (let k = 0; k < CONECTORES; k++) libres.add(k);
+      let k0 = null;
+      for (const k of libres) if (k0 === null || dif(anguloConector(k), it.ang) < dif(anguloConector(k0), it.ang)) k0 = k;
+      libres.delete(k0);
+      const a = anguloConector(k0);
+      it.t[it.fin] = { ...it.t[it.fin], x: it.q.x + RADIO_CONECTOR * Math.cos(a), y: it.q.y + RADIO_CONECTOR * Math.sin(a), punto: it.q.id, slot: k0, ang: a };
+    }
+  }
+  return clon;
+}
+
 /** Origen de los circuitos: el primer tablero seccional (adentro de la casa) o, si no hay, el principal. */
 export function raizCanos(p) {
   return (p.seccionales || [])[0] || p.tablero || null;

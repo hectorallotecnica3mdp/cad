@@ -1,6 +1,6 @@
 // Generador de DXF (ASCII, formato R12/AC1009) escrito a mano. Unidades: cm.
 // El eje Y se invierte (en pantalla crece hacia abajo; en CAD hacia arriba).
-import { canos, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
+import { canos, canosConectores, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
 import { nombreAmbiente } from './rules.js';
 import { primitivasMuebleMundo } from './muebles.js';
 import { primitivasEDT } from './edt.js';
@@ -120,7 +120,7 @@ export function generarDXF(p, derivados = []) {
     for (const pr of primitivasAbertura(m, o)) emitirPrimitiva(w, capa, pr);
   }
   for (const mu of p.muebles || []) for (const pr of primitivasMuebleMundo(mu)) emitirPrimitiva(w, 'MUEBLES', pr);
-  for (const k of canos(p, derivados)) {
+  for (const k of canosConectores(p, derivados)) {
     for (const tr of k.tramos) for (let i = 1; i < tr.length; i++) w.linea('ELECTRICO', tr[i - 1].x, tr[i - 1].y, tr[i].x, tr[i].y);
     for (const e of k.etiquetas || []) {
       const recto = p.ajustes?.textoRecto !== false;
