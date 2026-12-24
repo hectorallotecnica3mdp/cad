@@ -1,15 +1,46 @@
 // Lista de materiales aproximada a partir de las distancias del plano (lógica pura).
-import { canos, cableadoCircuito, cableadoAlimentacion } from './plano.js';
+import { canos, canosConectores, cableadoCircuito, cableadoAlimentacion } from './plano.js';
+import { ALTO_PUNTO, TECHO, ALTURA_MURO } from './modelo3d.js';
 import { cuadroDeCargas } from './loads.js';
 import { TIPOS_PUNTO } from './rules.js';
 
-export const PARAM_MAT_DEFECTO = { desperdicio: 10, bajada: 0 };
+export const PARAM_MAT_DEFECTO = { desperdicio: 10, bajada: 0, verticales: 1 };
 const BARRA_M = 3;          // los caños rígidos se venden en barras de 3 m
 const ROLLO_CORRUGADO_M = 25; // corrugado en rollos de 25 m
 const ROLLO_CABLE_M = 100;  // cables en rollos de 100 m
 
 export const esCorrugado = (tipo) => /^C(L|SP)\d/i.test(String(tipo));
 const largo = (pts) => pts.reduce((s, q, i) => (i ? s + Math.hypot(q.x - pts[i - 1].x, q.y - pts[i - 1].y) : 0), 0);
+
+/**
+ * Subidas y bajadas (cm) de cada tramo de un grupo de cañería, con las mismas alturas del modelo 3D:
+ * iluminación corre por el techo; tomas a 40 cm (cada circuito 5 cm más arriba); alimentación a 30 cm del techo.
+ */
+export function verticalesDeGrupo(p, grupo, conectado) {
+  const n = grupo.tramos.length;
+  const v = new Array(n).fill(0);
+  if (!n) return v;
+  const H = Number(p.config && p.config.altura3d) > 100 ? Number(p.config.altura3d) : ALTURA_MURO;
+  const TABLERO_ARRIBA = 180, TABLERO_ABAJO = 130;
+  const circuito = grupo.circuito ? p.circuitos.find((c) => c.id === grupo.circuito) : null;
+  if (!circuito) {
+    // del tablero principal (160) sube hasta la altura de la alimentación y baja al seccional
+    v[0] = Math.abs(H - 30 - 160) + Math.abs(H - 30 - TABLERO_ARRIBA);
+    return v;
+  }
+  const techo = circuito.tipo === 'IUG';
+  const zRun = techo ? H - 2.25 : 40 + 5 * Math.max(0, p.circuitos.filter((c) => c.tipo !== 'IUG').indexOf(circuito));
+  const punto = new Map(p.puntos.map((q) => [q.id, q]));
+  conectado.tramos.forEach((tr, i) => {
+    for (const w of tr.length > 1 ? [tr[0], tr[tr.length - 1]] : []) {
+      const q = w.punto && punto.get(w.punto);
+      if (q && !TECHO.has(q.tipo)) v[i] += Math.abs(zRun - (ALTO_PUNTO[q.tipo] || 110));
+    }
+  });
+  // cada circuito sale una vez del tablero
+  if (p.tablero || (p.seccionales || []).length) v[0] += Math.abs(zRun - (techo ? TABLERO_ARRIBA : TABLERO_ABAJO));
+  return v;
+}
 
 /** "2 x 2,5 + PE" → { conductores: 3, seccion: '2,5' }  (fase + neutro + PE). */
 export function leerCables(texto) {
@@ -19,12 +50,18 @@ export function leerCables(texto) {
 }
 
 export function calcularMateriales(p, derivados = [], opciones = {}) {
-  const par = { ...PARAM_MAT_DEFECTO, ...((p.config && p.config.materiales) || {}), ...opciones };
+  const guardado = (p.config && p.config.materiales) || {};
+  // Un proyecto viejo que ya sumaba las bajadas a mano conserva sus números: no se le agregan las automáticas salvo que se marquen.
+  const par = { ...PARAM_MAT_DEFECTO, ...(guardado.bajada > 0 && guardado.verticales === undefined ? { verticales: 0 } : {}), ...guardado, ...opciones };
   const k = 1 + par.desperdicio / 100;
   const porCano = new Map(), porCable = new Map(), porCircuito = [];
+  const porTierra = new Map();
   const sumar = (mapa, clave, valor) => mapa.set(clave, (mapa.get(clave) || 0) + valor);
 
-  for (const grupo of canos(p, derivados)) {
+  let verticalCm = 0;
+  const conectados = par.verticales ? canosConectores(p, derivados) : [];
+  canos(p, derivados).forEach((grupo, gi) => {
+    const vert = par.verticales ? verticalesDeGrupo(p, grupo, conectados[gi]) : [];
     const circuito = grupo.circuito ? p.circuitos.find((c) => c.id === grupo.circuito) : null;
     const base = circuito ? cableadoCircuito(circuito) : cableadoAlimentacion(p);
     let totalCm = 0;
@@ -34,14 +71,18 @@ export function calcularMateriales(p, derivados = [], opciones = {}) {
       const cano = (o.cano || '').trim() || base.cano;
       const cables = (o.cables || '').trim() || base.cables;
       // la bajada (cm) se suma en cada tramo que termina en un punto; la alimentación no la lleva
-      const cm = largo(tr) + (circuito ? par.bajada : 0);
+      const cm = largo(tr) + (circuito ? par.bajada : 0) + (vert[i] || 0);
+      verticalCm += vert[i] || 0;
       totalCm += cm;
       sumar(porCano, cano, cm / 100);
       const c = leerCables(cables);
-      if (c) { sumar(porCable, c.seccion, (cm / 100) * c.conductores); }
+      if (c) {
+        sumar(porCable, c.seccion, (cm / 100) * c.conductores);
+        if (/\+\s*PE/i.test(cables)) sumar(porTierra, c.seccion, cm / 100);
+      }
     });
-    porCircuito.push({ nombre: circuito ? circuito.nombre : 'Alimentación (principal → seccional)', metros: totalCm / 100, tramos: grupo.tramos.length });
-  }
+    porCircuito.push({ nombre: circuito ? circuito.nombre : 'Alimentación (principal → seccional)', metros: totalCm / 100, verticales: vert.reduce((a, b) => a + b, 0) / 100, tramos: grupo.tramos.length });
+  });
 
   const canosFilas = [...porCano].map(([tipo, m]) => {
     const conK = m * k, corr = esCorrugado(tipo);
@@ -50,7 +91,7 @@ export function calcularMateriales(p, derivados = [], opciones = {}) {
   }).sort((a, b) => a.tipo.localeCompare(b.tipo, 'es', { numeric: true }));
   const cablesFilas = [...porCable].map(([seccion, m]) => {
     const conK = m * k;
-    return { seccion, metros: m, metrosConDesperdicio: conK, rollos: Math.ceil(conK / ROLLO_CABLE_M - 1e-9) };
+    return { seccion, metros: m, metrosTierra: porTierra.get(seccion) || 0, metrosConDesperdicio: conK, rollos: Math.ceil(conK / ROLLO_CABLE_M - 1e-9) };
   }).sort((a, b) => parseFloat(a.seccion.replace(',', '.')) - parseFloat(b.seccion.replace(',', '.')));
 
   // Piezas: bocas, cajas y tablero
@@ -72,7 +113,7 @@ export function calcularMateriales(p, derivados = [], opciones = {}) {
     for (const [a, n] of [...termicas].sort((x, y) => x[0] - y[0])) piezas.push({ grupo: 'Tablero', item: `Termomagnética bipolar ${a} A`, cantidad: n });
   }
   return {
-    parametros: par, canos: canosFilas, cables: cablesFilas, piezas, porCircuito,
+    parametros: par, verticales: verticalCm / 100, canos: canosFilas, cables: cablesFilas, piezas, porCircuito,
     totalCanosM: canosFilas.reduce((s, f) => s + f.metros, 0),
   };
 }
@@ -81,7 +122,7 @@ const num = (n, d = 1) => n.toFixed(d).replace('.', ',');
 
 export function aCSV(m) {
   const filas = [['Sección', 'Concepto', 'Detalle', 'Cantidad', 'Unidad']];
-  for (const f of m.canos) filas.push(['Caños', f.tipo, `${num(f.metros)} m en planta (${num(f.metrosConDesperdicio)} m con ${m.parametros.desperdicio} % de desperdicio)`, f.unidades, f.unidad]);
+  for (const f of m.canos) filas.push(['Caños', f.tipo, `${num(f.metros)} m (${num(f.metrosConDesperdicio)} m con ${m.parametros.desperdicio} % de desperdicio)`, f.unidades, f.unidad]);
   for (const f of m.cables) filas.push(['Cables', `${f.seccion} mm²`, `${num(f.metros)} m de conductor (${num(f.metrosConDesperdicio)} m con desperdicio)`, f.rollos, `rollo(s) de ${ROLLO_CABLE_M} m`]);
   for (const f of m.piezas) filas.push([f.grupo, f.item, '', f.cantidad, 'u.']);
   return filas.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
@@ -93,7 +134,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function htmlMateriales(m) {
   const t = (cab, filas) => `<table class="cc"><thead><tr>${cab.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table>`;
   const canosHtml = m.canos.length
-    ? t(['Caño', 'Metros en planta', `Con ${m.parametros.desperdicio} % de desperdicio`, 'A comprar'],
+    ? t(['Caño', 'Metros', `Con ${m.parametros.desperdicio} % de desperdicio`, 'A comprar'],
       m.canos.map((f) => `<tr><td>${esc(f.tipo)}</td><td>${num(f.metros)} m</td><td>${num(f.metrosConDesperdicio)} m</td><td>${f.unidades} ${f.unidad}</td></tr>`))
     : '<p class="ayuda">Todavía no hay caños en el plano.</p>';
   const cablesHtml = m.cables.length
@@ -101,7 +142,7 @@ export function htmlMateriales(m) {
       m.cables.map((f) => `<tr><td>${esc(f.seccion)} mm²</td><td>${num(f.metros)} m</td><td>${num(f.metrosConDesperdicio)} m</td><td>${f.rollos} rollo(s) de ${ROLLO_CABLE_M} m</td></tr>`))
     : '';
   const piezasHtml = m.piezas.length ? t(['Grupo', 'Elemento', 'Cantidad'], m.piezas.map((f) => `<tr><td>${esc(f.grupo)}</td><td>${esc(f.item)}</td><td>${f.cantidad}</td></tr>`)) : '';
-  const circ = m.porCircuito.length ? t(['Circuito', 'Caños (m)'], m.porCircuito.map((f) => `<tr><td>${esc(f.nombre)}</td><td>${num(f.metros)}</td></tr>`)) : '';
+  const circ = m.porCircuito.length ? t(['Circuito', 'Caños (m)', 'De ellos, subidas y bajadas (m)'], m.porCircuito.map((f) => `<tr><td>${esc(f.nombre)}</td><td>${num(f.metros)}</td><td>${num(f.verticales)}</td></tr>`)) : '';
   return `<h3>Caños</h3>${canosHtml}<h3>Cables (conductores, incluye PE)</h3>${cablesHtml}<h3>Piezas</h3>${piezasHtml}<h3>Metros de caño por circuito</h3>${circ}
-    <p class="ayuda">Aproximado: los largos se miden en planta (sin subidas ni bajadas, salvo lo que sumes en «Bajada por punto») y se redondea a barras de ${BARRA_M} m, rollos de corrugado de ${ROLLO_CORRUGADO_M} m y rollos de cable de ${ROLLO_CABLE_M} m. Verificá con el proyecto y el proveedor.</p>`;
+    <p class="ayuda">Aproximado: los largos se miden en planta ${m.parametros.verticales ? `más las subidas y bajadas según las alturas del modelo 3D (${num(m.verticales)} m en total)` : 'sin subidas ni bajadas'}, más el «Extra por tramo» que cargues. Se redondea a barras de ${BARRA_M} m, rollos de corrugado de ${ROLLO_CORRUGADO_M} m y rollos de cable de ${ROLLO_CABLE_M} m. Verificá con el proyecto y el proveedor.</p>`;
 }

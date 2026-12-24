@@ -16,7 +16,7 @@ const DATOS = {
  "config": {
   "sistema": "tri",
   "materiales": {
-   "bajada": 200
+   "bajada": 0
   }
  },
  "muros": [

@@ -15,7 +15,7 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 @media print{nav{break-inside:avoid}h2{break-after:avoid}table{break-inside:avoid}}
 </style></head><body><main>
 <h1>Manual de uso: CAD eléctrico, SED y EDT</h1>
-<p class="aut"><strong>Autor: Héctor O. Allo</strong> · Técnico Mecánico Electricista · Docente de EEST N.º 3, EEST N.º 5 y EMFP N.º 5 · Versión 1.4.16</p>
+<p class="aut"><strong>Autor: Héctor O. Allo</strong> · Técnico Mecánico Electricista · Docente de EEST N.º 3, EEST N.º 5 y EMFP N.º 5 · Versión 1.4.19</p>
 <nav aria-label="Índice" class="indice"><strong>Índice</strong><ol><li><a href="#s1">Qué es y primeros pasos</a></li><li><a href="#s2">Las tres pestañas y la pantalla del CAD</a></li><li><a href="#s3">Dibujar el plano: muros, aberturas, muebles y cotas</a></li><li><a href="#s4">Instalación eléctrica: puntos, llaves, circuitos y cañerías</a></li><li><a href="#s5">Cuadro de cargas y chequeos del maestro</a></li><li><a href="#s6">SED: simulador de tablero</a></li><li><a href="#s7">EDT: esquema de tablero</a></li><li><a href="#s8">Guardar, imprimir y exportar</a></li><li><a href="#s9">Instalación en la PC, atajos y preguntas frecuentes</a></li></ol></nav>
 <h2 id="s1">1. Qué es y primeros pasos</h2>
 <p>El sitio reúne tres herramientas para aprender instalaciones eléctricas domiciliarias: un CAD para dibujar el plano y la instalación, un simulador de tablero (SED) y el esquema de tablero (EDT). Las tres trabajan sobre el mismo proyecto: lo que cambiás en el plano se actualiza en el EDT y se puede llevar al SED.</p>
@@ -233,7 +233,8 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 </tbody></table></div>
 <p>En «Automática» el programa pasa a trifásica cuando la demanda supera el límite monofásico. Un valor fuera de rango se rechaza con un aviso. Cada circuito permite fijar a mano la protección, la sección y la fase; un valor manual reemplaza al automático, y se puede volver al automático borrándolo. Si una protección queda subdimensionada para su cable o para la carga, el cuadro lo marca.</p>
 <p><strong>Materiales</strong> (Instalación ▸ Materiales)</p>
-<p>Calcula caños, cables y piezas con las distancias reales del plano. La misma lista sale en el PDF y se puede bajar como CSV.</p>
+<p>Calcula caños, cables y piezas con las distancias del plano y les suma las subidas y bajadas según las alturas de tomas, llaves, apliques y tableros (las mismas del modelo 3D). La casilla «Sumar subidas y bajadas» permite sacarlas. «Extra por tramo» agrega una holgura en cada tramo. En un proyecto guardado que ya tenía cargado ese extra, la casilla arranca sin marcar para no contar dos veces. La misma lista sale en el PDF y se puede bajar como CSV.</p>
+<p><b>Presupuesto:</b> en la misma ventana, «Cargar lista de precios (CSV)» toma el archivo de VoltPresupuesto (columnas código, nombre, marca, categoría, unidad y precio) y calcula cantidad a comprar, subtotal y total. En cada renglón podés cambiar el artículo o no incluirlo, y agregar otros (gabinete, jabalina, protector). Los renglones con ⚠ son equivalentes propuestos: revisalos. La lista queda guardada en el equipo; lo elegido, con el proyecto. «Actualizar desde archivo» cambia los precios y suma materiales nuevos sin borrar los que cargaste; «Ver y editar precios» permite corregirlos a mano, cargar materiales y descargar la lista. En un renglón sin precio, «➕ Cargar» lo agrega a la lista. No incluye mano de obra.</p>
 <p><strong>Chequeos del maestro</strong></p>
 <p>La revisión del proyecto compara lo dibujado con la reglamentación AEA 90364-7-770 según el grado de electrificación que corresponde a la superficie cubierta. Muestra tres grupos:</p>
 <ul>
@@ -328,7 +329,7 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 <li>Medidor en la parte superior y llave de cabecera (interruptor general) en el tablero seccional.</li>
 <li>Diferencial y una línea por cada circuito, con su termomagnética, curva, poder de corte, cable y caño.</li>
 <li>En la línea principal, cuatro marcas de conductor en trifásico o dos en monofásico; una de ellas lleva un punto que indica el neutro.</li>
-<li>Barra de PAT a un costado del tablero, con un conductor que sale del tablero hasta una jabalina dibujada afuera.</li>
+<li>Barra de PAT vertical a un costado del tablero: cada conductor de tierra (circuitos, DPS y alimentación) dobla hacia ella y llega a su borne. Desde la barra sale el conductor hasta una jabalina dibujada afuera.</li>
 <li>Un DPS (protector de sobretensiones) en paralelo, después de la llave de cabecera, con su propia termomagnética y una línea punteada verde hacia la tierra.</li>
 </ul>
 <p><strong>Panel de parámetros</strong></p>
@@ -406,7 +407,9 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 </ol>
 <p>El documento tiene hojas A4 con rótulo (escala, fecha, nombre) y barra de escala de 1 m. Incluye el plano con cotas y números de llave y luz, y además el cuadro de cargas, la lista de materiales y la hoja del EDT.</p>
 <p><strong>Exportar 3D para SketchUp</strong> (Archivo ▸ Exportar 3D)</p>
-<p>Genera un archivo COLLADA (.dae, en centímetros) con los muros levantados a la altura que elijas (260 cm por defecto) y sus puertas y ventanas cortadas (puertas de 2,05 m; ventanas de 0,90 a 2,10 m), los vidrios, un piso por ambiente y, si se marcan, los muebles como volúmenes simples y los puntos de la instalación a su altura (tomas a 0,30 m, llaves a 1,10 m, luces en el techo), con un grupo por circuito. Cada caja tiene 5 conectores, y cada caño llega al suyo, así que no se superponen (en el plano y en el modelo).</p>
+<p>Al abrir el diálogo, el programa revisa las cañerías y avisa si hay lugares donde dos caños se pisan. «Ver en el plano» los marca en rojo; las marcas se actualizan al acomodar los caños y se sacan con «Quitar marcas de caños». Los cruces no se cuentan.</p>
+<p><b>Sugerencia:</b> antes de exportar, revisá el recorrido de los caños. Diferencias que en el plano casi no se notan, en SketchUp se ven mucho. Para acomodar un caño, tocalo con «Elegir» y arrastrá sus puntos 1 y 2.</p>
+<p>Genera un archivo COLLADA (.dae, en centímetros) con los muros levantados a la altura que elijas (260 cm por defecto) y sus puertas y ventanas cortadas (puertas de 2,05 m; ventanas de 0,90 a 2,10 m), los vidrios, un piso por ambiente y, si se marcan, los muebles como volúmenes simples y los puntos de la instalación a su altura (tomas a 0,30 m, llaves a 1,10 m, luces en el techo), con un grupo por circuito. Cada caja tiene 5 conectores, y cada caño llega al suyo (en el plano y en el modelo).</p>
 <p><strong>Cómo abrirlo en SketchUp</strong> (versión de escritorio):</p>
 <ol>
 <li>Exportá y guardá el archivo .dae.</li>
@@ -414,7 +417,7 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 <li>Abajo a la derecha, en el tipo de archivo, elegí «COLLADA (*.dae)» y seleccioná el archivo.</li>
 <li>Tocá Importar y hacé clic para soltar el modelo. Viene en centímetros, con cada capa en su grupo (muros, pisos, muebles, tableros y un grupo por circuito).</li>
 </ol>
-<p> Las alturas son valores usuales fijos, y las cañerías no se incluyen.</p>
+<p> Las alturas son valores usuales fijos, a verificar en obra. Las cañerías se incluyen si se marca la opción: las de iluminación por el techo y las de tomas pegadas a la pared. La caja del aplique mide 5 × 5 cm. Sin marcar «paredes», el modelo sale sin muros ni vidrios.</p>
 <p><strong>Exportar a DXF</strong> (Archivo ▸ Exportar DXF)</p>
 <p>Genera un archivo para abrir en AutoCAD, LibreCAD o similar, con una capa por tipo de elemento:</p>
 <div class="tw"><table>
@@ -457,7 +460,7 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 <h2 id="s9">9. Instalación en la PC, atajos y preguntas frecuentes</h2>
 <p><strong>Instalación en Windows</strong></p>
 <ol>
-<li>Ejecutá <code>CAD-Electrico-y-SED-Instalador-1.4.16.exe</code> y seguí el asistente.</li>
+<li>Ejecutá <code>CAD-Electrico-y-SED-Instalador-1.4.19.exe</code> y seguí el asistente.</li>
 <li>Al terminar queda el programa en el menú Inicio y los archivos .hec se asocian con él, con ícono propio.</li>
 <li>Para desinstalar, usar Aplicaciones en la configuración de Windows.</li>
 </ol>

@@ -12,11 +12,12 @@ import { revisarProyecto } from './validator.js';
 import { generarDXF } from './dxf.js';
 import { urlSED } from './sed.js';
 import { calcularMateriales, htmlMateriales, aCSV } from './materiales.js';
+import { leerListaPrecios, renglonesDelComputo, armarPresupuesto, htmlPresupuesto, csvPresupuesto, combinarListas, nuevoArticulo, csvLista, leerPrecio } from './presupuesto.js';
 import { montarCinta } from './cinta.js';
 import { montarEDT } from './edt-ui.js';
 import { generarEDT } from './edt.js';
 import { armarSugerencia } from './sugerencia.js';
-import { generarDAE, ALTURA_MURO } from './modelo3d.js';
+import { generarDAE, construirModelo3D, ALTURA_MURO } from './modelo3d.js';
 import { EXTENSIONES, normalizarExtension, nombreConExtension, extensionPreferida, recordarExtension, guardarComo, guardarEn, abrirArchivo } from './archivo.js';
 import { ESCALAS, escalaSugerida, ajusteEscala, generarSVGPagina, htmlCuadroCargas } from './print.js';
 
@@ -40,6 +41,7 @@ const S = {
   preview: null, cursor: null, dir: { x: 1, y: 0 }, orto: true,
   elecKind: 'luz', circSel: {}, canoTrazo: [],
   resalte: null,
+  choques: null, // lugares donde se pisan los caños, marcados en el plano
   pointers: new Map(), pinch: null, drag: null, espacio: false,
   pedirClasificar: false, ambEdit: null, ambTipo: null,
   paletaOculta: false,
@@ -941,6 +943,31 @@ props.addEventListener('change', (e) => {
 function cerrarDialogos() { $$('dialog[open]').forEach((d) => d.close()); }
 function abrir(id) { cerrarDialogos(); $(id).showModal(); }
 // ---------- exportar 3D ----------
+function buscarPisados() {
+  return construirModelo3D(P(), { altura: P().config?.altura3d, muros: false, muebles: false, electrico: false, derivados: modelo.derivados }).choques;
+}
+function revisarCanos() {
+  const n = buscarPisados().length;
+  $('#m3dRevisionTexto').textContent = n
+    ? `Revisión de cañerías: hay ${n} ${n === 1 ? 'lugar donde dos caños se pisan' : 'lugares donde los caños se pisan'}.`
+    : 'Revisión de cañerías: no se encontraron caños pisándose. Los cruces no se cuentan.';
+  $('#m3dVerChoques').hidden = !n;
+}
+function marcarChoques(lista) {
+  S.choques = lista.length ? lista : null;
+  $('#btnQuitarMarcas').hidden = !S.choques;
+  pedir();
+}
+$('#m3dVerChoques').addEventListener('click', () => {
+  const lista = buscarPisados();
+  $('#dlg3D').close();
+  marcarChoques(lista);
+  if (!lista.length) return;
+  const b = bbox(lista);
+  encuadrar({ x1: b.x1 - 150, y1: b.y1 - 150, x2: b.x2 + 150, y2: b.y2 + 150, w: b.w + 300, h: b.h + 300 });
+  toast('Marcados en rojo. Acomodá esos caños y las marcas se actualizan solas.');
+});
+$('#btnQuitarMarcas').addEventListener('click', () => marcarChoques([]));
 $('#m3dExportar').addEventListener('click', () => {
   const altura = Math.min(500, Math.max(200, Number($('#m3dAltura').value) || ALTURA_MURO));
   modelo.mutar((p) => { p.config = { ...(p.config || {}), altura3d: altura }; });
@@ -953,7 +980,7 @@ function datosSugerencia() {
   const msg = $('#sugMsg').value.trim();
   if (!msg) { $('#sugEstado').textContent = 'Escribí primero tu mensaje.'; $('#sugMsg').focus(); return null; }
   return armarSugerencia({ tipo: $('#sugTipo').value, mensaje: msg, de: $('#sugDe').value, datos: $('#sugDatos').checked,
-    version: '1.4.16', pestana: 'CAD', pantalla: `${innerWidth}x${innerHeight}`, agente: navigator.userAgent });
+    version: '1.4.19', pestana: 'CAD', pantalla: `${innerWidth}x${innerHeight}`, agente: navigator.userAgent });
 }
 $('#sugGmail').addEventListener('click', () => { const s = datosSugerencia(); if (!s) return; window.open(s.gmail, '_blank', 'noopener'); $('#sugEstado').textContent = 'Se abrió Gmail con el mensaje listo: revisalo y tocá Enviar allá.'; });
 $('#sugMailto').addEventListener('click', () => { const s = datosSugerencia(); if (!s) return; window.open(s.mailto, '_blank'); $('#sugEstado').textContent = 'Se abrió tu programa de correo con el mensaje listo. Si no pasó nada, usá «Abrir en Gmail» o «Copiar mensaje» y escribí a tecnica3mdp@gmail.com.'; });
@@ -1020,7 +1047,7 @@ async function ejecutarAccion(acc) {
     case 'circuitos': abrirCircuitos(); break;
     case 'ajustes': abrirAjustes(); break;
     case 'pdf': abrirPdf(); break;
-    case 'modelo3d': $('#m3dAltura').value = P().config?.altura3d || ALTURA_MURO; abrir('#dlg3D'); break;
+    case 'modelo3d': $('#m3dAltura').value = P().config?.altura3d || ALTURA_MURO; revisarCanos(); abrir('#dlg3D'); break;
     case 'dxf': descargar(`${nombreArchivo()}.dxf`, generarDXF(P(), modelo.derivados), 'application/dxf'); toast('DXF exportado (unidades: cm)'); break;
     case 'edt': vistaEDT.mostrar('edt'); break;
     case 'sed': { const u = urlSED(P(), modelo.derivados); if (!u) toast('Asigná puntos eléctricos a circuitos antes de abrir el tablero'); else abrirEnSED(u); break; }
@@ -1054,17 +1081,148 @@ $('#fileImport').addEventListener('change', async (e) => {
 });
 
 // ---------- materiales ----------
+// La lista de precios queda en este equipo; lo elegido para cada renglón se guarda con el proyecto.
+const CLAVE_PRECIOS = 'cad.precios';
+let listaPrecios = null;
+try { listaPrecios = JSON.parse(window.localStorage.getItem(CLAVE_PRECIOS)); } catch { /* sin lista */ }
+function guardarLista(lista) {
+  listaPrecios = lista;
+  try {
+    if (lista) window.localStorage.setItem(CLAVE_PRECIOS, JSON.stringify(lista));
+    else window.localStorage.removeItem(CLAVE_PRECIOS);
+  } catch { /* si no se puede guardar, vale mientras esté abierto */ }
+}
+const datosPres = () => ({ elegidos: {}, extras: [], ...((P().config || {}).presupuesto || {}) });
+function presupuestoActual(m = calcularMateriales(P(), modelo.derivados)) {
+  const d = datosPres();
+  return armarPresupuesto(renglonesDelComputo(m, P()), listaPrecios.items, d.elegidos, d.extras);
+}
+function guardarPres(cambio) {
+  const d = datosPres();
+  modelo.mutar((p) => { p.config = { ...(p.config || {}), presupuesto: { ...d, ...cambio(d) } }; });
+  renderMateriales();
+}
+let verLista = false, altaDe = null; // altaDe: null, o el artículo nuevo que se está cargando
+const hoy = () => new Date().toLocaleDateString('es-AR');
+const UNIDADES = ['unidad', 'metro', 'rollo', 'bolsa', 'kit', 'caja'];
+function htmlAlta() {
+  return `<div class="params" id="presAlta"><p><b>Material nuevo</b>${altaDe.concepto ? ` para «${esc(altaDe.concepto)}»` : ''}</p><div class="pg">
+    <label>Nombre<input type="text" id="altaNombre" value="${esc(altaDe.nombre || '')}"></label>
+    <label>Código (opcional)<input type="text" id="altaCodigo" value=""></label>
+    <label>Se vende por<select id="altaUnidad">${UNIDADES.map((u) => `<option${u === altaDe.unidad ? ' selected' : ''}>${u}</option>`).join('')}</select></label>
+    <label>Precio ($)<input type="text" inputmode="decimal" id="altaPrecio"></label></div>
+    ${altaDe.metros ? '<p class="ayuda">Si se compra por rollo o barra, poné el largo al final del nombre, por ejemplo «x 3 m».</p>' : ''}
+    <p><button type="button" class="btn" data-pres-guardar>Guardar material</button> <button type="button" class="btn" data-pres-cancelar>Cancelar</button></p></div>`;
+}
+function htmlLista() {
+  const filas = listaPrecios.items.map((i, n) => `<tr><td>${esc(i.nombre)}${i.propio ? ' <small>(cargado en el CAD)</small>' : ''}<br><small>${esc(i.codigo)} ${esc(i.unidad)}</small></td>
+    <td><input type="text" inputmode="decimal" data-precio="${n}" value="${String(i.precio).replace('.', ',')}" style="width:110px"></td>
+    <td>${i.propio ? `<button type="button" class="btn" data-pres-eliminar="${n}">✕</button>` : ''}</td></tr>`);
+  return `<p><input type="search" id="presBuscar" placeholder="Buscar en la lista…"> <button type="button" class="btn" data-pres-nuevo>➕ Material nuevo</button> <button type="button" class="btn" data-pres-bajar>⬇ Descargar lista</button></p>
+    <div id="presLista" class="scrollx" style="max-height:280px;overflow:auto"><table class="cc"><thead><tr><th>Material</th><th>Precio ($)</th><th></th></tr></thead><tbody>${filas.join('')}</tbody></table></div>`;
+}
+function htmlSeccionPresupuesto(m) {
+  const cargar = `<button type="button" class="btn" data-pres-cargar>📄 ${listaPrecios ? 'Actualizar desde archivo' : 'Cargar lista de precios'} (CSV)</button>`;
+  if (!listaPrecios) return `<h3>Presupuesto</h3><p class="ayuda">Cargá el CSV de tu lista de precios (en VoltPresupuesto: Lista de precios ▸ botón «Plantilla»).</p>${cargar}`;
+  const items = listaPrecios.items;
+  return `<h3>Presupuesto</h3><p class="ayuda">${items.length} artículos. Última actualización: ${esc(listaPrecios.fecha)}.</p>
+    <p>${cargar} <button type="button" class="btn" data-pres-editar>${verLista ? 'Cerrar la lista' : '✏️ Ver y editar precios'}</button> <button type="button" class="btn" data-pres-borrar>Quitar lista</button> <button type="button" class="btn" data-pres-csv>⬇ Descargar presupuesto</button></p>
+    ${altaDe ? htmlAlta() : ''}${verLista ? htmlLista() : ''}
+    <div class="scrollx">${htmlPresupuesto(presupuestoActual(m), items)}</div>
+    <p><select id="presExtra" style="max-width:260px">${items.map((i) => `<option value="${esc(i.id)}">${esc(i.nombre)}</option>`).join('')}</select>
+    <input type="number" id="presCant" value="1" min="1" step="1" style="width:70px"> <button type="button" class="btn" data-pres-agregar>➕ Agregar</button></p>`;
+}
+// al redibujar se conserva la posición dentro de la lista
+function redibujarPres() {
+  const y = $('#presLista') ? $('#presLista').scrollTop : 0;
+  renderMateriales();
+  if ($('#presLista')) $('#presLista').scrollTop = y;
+}
+const cambiarItems = (items) => { guardarLista({ ...listaPrecios, fecha: hoy(), items }); redibujarPres(); };
+$('#materialesHtml').addEventListener('input', (e) => {
+  if (e.target.id !== 'presBuscar') return;
+  const t = e.target.value.toLowerCase();
+  for (const tr of $('#presLista').querySelectorAll('tbody tr')) tr.hidden = !tr.cells[0].textContent.toLowerCase().includes(t);
+});
+$('#materialesHtml').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const tiene = (x) => b.hasAttribute(`data-pres-${x}`);
+  if (tiene('cargar')) $('#filePrecios').click();
+  else if (tiene('borrar')) {
+    if (!window.confirm('¿Quitar la lista de precios de este equipo? Se pierden también los materiales cargados en el CAD.')) return;
+    verLista = false; altaDe = null; guardarLista(null); renderMateriales();
+  } else if (tiene('csv')) {
+    descargar(`${nombreArchivo()}_presupuesto.csv`, '\ufeff' + csvPresupuesto(presupuestoActual()), 'text/csv;charset=utf-8');
+    toast('Presupuesto descargado (CSV)');
+  } else if (tiene('bajar')) {
+    descargar('lista-de-precios.csv', '\ufeff' + csvLista(listaPrecios.items), 'text/csv;charset=utf-8');
+    toast('Lista de precios descargada (CSV)');
+  } else if (tiene('editar')) { verLista = !verLista; renderMateriales(); }
+  else if (tiene('nuevo') || tiene('falta')) {
+    const r = tiene('falta') ? presupuestoActual().filas.find((f) => f.clave === b.dataset.presFalta) : null;
+    altaDe = r ? { para: r.clave, concepto: r.concepto, nombre: r.concepto, metros: r.metros !== undefined, unidad: r.metros !== undefined ? 'metro' : 'unidad' } : {};
+    renderMateriales();
+    $('#presAlta').scrollIntoView({ block: 'nearest' });
+    $('#altaPrecio').focus();
+  } else if (tiene('cancelar')) { altaDe = null; renderMateriales(); }
+  else if (tiene('guardar')) {
+    let item;
+    try {
+      item = nuevoArticulo(listaPrecios.items, { nombre: $('#altaNombre').value, codigo: $('#altaCodigo').value, unidad: $('#altaUnidad').value, precio: $('#altaPrecio').value, para: altaDe.para });
+    } catch (err) { toast(err.message); return; }
+    const para = altaDe.para;
+    altaDe = null;
+    guardarLista({ ...listaPrecios, fecha: hoy(), items: [...listaPrecios.items, item] });
+    if (para) guardarPres((d) => ({ elegidos: { ...d.elegidos, [para]: item.id } }));
+    else redibujarPres();
+    toast('Material agregado a la lista');
+  } else if (tiene('eliminar')) cambiarItems(listaPrecios.items.filter((_, n) => n !== Number(b.dataset.presEliminar)));
+  else if (tiene('agregar')) {
+    const id = $('#presExtra').value, cantidad = Number($('#presCant').value);
+    if (cantidad > 0) guardarPres((d) => ({ extras: [...d.extras, { id, cantidad }] }));
+  } else if (tiene('quitar')) {
+    const i = Number(b.dataset.presQuitar);
+    guardarPres((d) => ({ extras: d.extras.filter((_, j) => j !== i) }));
+  }
+});
+$('#filePrecios').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const bytes = await f.arrayBuffer();
+    let texto = new TextDecoder('utf-8').decode(bytes);
+    // Excel en Windows suele guardar el CSV en ANSI
+    if (texto.includes('\ufffd')) texto = new TextDecoder('windows-1252').decode(bytes);
+    const leidos = leerListaPrecios(texto);
+    const res = listaPrecios ? combinarListas(listaPrecios.items, leidos) : null;
+    guardarLista({ fecha: hoy(), items: res ? res.items : leidos });
+    renderMateriales();
+    toast(res ? `${res.actualizados} precios actualizados y ${res.agregados} materiales nuevos` : `${leidos.length} materiales cargados`);
+  } catch (err) { toast(err.message || 'No se pudo leer la lista de precios'); }
+});
 function renderMateriales() {
   const m = calcularMateriales(P(), modelo.derivados);
   const par = m.parametros;
   $('#materialesHtml').innerHTML = `<div class="params"><div class="pg">
       <label>Desperdicio (%)<input type="number" data-mat="desperdicio" min="0" max="50" step="1" value="${par.desperdicio}"></label>
-      <label>Bajada por punto (cm)<input type="number" data-mat="bajada" min="0" max="500" step="10" value="${par.bajada}"></label></div></div>` + htmlMateriales(m);
+      <label>Extra por tramo (cm)<input type="number" data-mat="bajada" min="0" max="500" step="10" value="${par.bajada}"></label></div>
+      <label class="chk"><input type="checkbox" data-mat="verticales" ${par.verticales ? 'checked' : ''}>Sumar subidas y bajadas (alturas de tomas, llaves, apliques y tableros)</label></div>` + htmlMateriales(m) + htmlSeccionPresupuesto(m);
 }
 function abrirMateriales() { renderMateriales(); abrir('#dlgMateriales'); }
 $('#materialesHtml').addEventListener('change', (e) => {
+  const n = e.target.dataset.precio;
+  if (n !== undefined) {
+    const precio = leerPrecio(e.target.value);
+    if (!(precio > 0)) { toast('El precio tiene que ser mayor que cero'); redibujarPres(); return; }
+    cambiarItems(listaPrecios.items.map((i, j) => (j === Number(n) ? { ...i, precio } : i)));
+    return;
+  }
+  if (e.target.id === 'presBuscar' || e.target.closest('#presAlta') || e.target.id === 'presExtra' || e.target.id === 'presCant') return;
+  const clave = e.target.dataset.pres;
+  if (clave !== undefined) { const v = e.target.value; guardarPres((d) => ({ elegidos: { ...d.elegidos, [clave]: v } })); return; }
   const k = e.target.dataset.mat; if (!k) return;
-  const v = Number(String(e.target.value).replace(',', '.'));
+  const v = e.target.type === 'checkbox' ? Number(e.target.checked) : Number(String(e.target.value).replace(',', '.'));
   if (!Number.isFinite(v) || v < 0) { renderMateriales(); return; }
   modelo.mutar((p) => { p.config = { ...(p.config || {}), materiales: { ...((p.config || {}).materiales || {}), [k]: v } }; });
   renderMateriales();
@@ -1250,7 +1408,7 @@ export function prepararImpresion(escala) {
   $('#printArea').innerHTML =
     `<div class="pagina${portrait ? ' portrait' : ''}" style="height:${h - 1}mm;overflow:hidden">${pag.svg}</div>` +
     `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Cuadro de cargas</h2>${cuadro}<p style="font-size:9pt">Herramienta de aprendizaje: no reemplaza el proyecto de un instalador matriculado.</p></div>` +
-    `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="min-height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Lista de materiales</h2>${htmlMateriales(calcularMateriales(P(), modelo.derivados))}</div>` +
+    `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="min-height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Lista de materiales</h2>${htmlMateriales(calcularMateriales(P(), modelo.derivados))}${listaPrecios ? `<h3>Presupuesto de materiales (precios al ${esc(listaPrecios.fecha)})</h3>${htmlPresupuesto(presupuestoActual(), listaPrecios.items, false)}` : ''}</div>` +
     `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Esquema de tablero (EDT)</h2><div style="height:calc(100% - 16mm)">${generarEDT(P(), { fit: true }).svg}</div></div>`;
   $('#pageStyle').textContent = `@page { size: A4 ${portrait ? 'portrait' : 'landscape'}; margin: 0; }`;
   return pag;
@@ -1275,7 +1433,7 @@ modelo.suscribir((razon) => {
   avisarHistorial();
   if (document.activeElement !== $('#nombre')) $('#nombre').value = P().nombre || '';
   clearTimeout(revT);
-  revT = setTimeout(actualizarBadge, 120);
+  revT = setTimeout(() => { actualizarBadge(); if (S.choques) marcarChoques(buscarPisados()); }, 120);
   if (cinta) cinta.actualizar();
   if (S.sel && S.sel.tipo !== 'ambiente' && !(document.activeElement && props.contains(document.activeElement))) renderProps();
   if (S.tool === 'elec') actualizarPaleta();
@@ -1298,7 +1456,7 @@ function bucle() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     dibujar(ctx, S.W, S.H, {
       p: P(), derivados: modelo.derivados, v: S.view, sel: S.sel, preview: S.preview, canoTrazo: S.canoTrazo,
-      cursor: S.tool === 'muro' || S.tool === 'elec' || S.tool === 'cota' ? S.cursor : null, cotaIni: S.cotaIni, resalte: S.resalte,
+      cursor: S.tool === 'muro' || S.tool === 'elec' || S.tool === 'cota' ? S.cursor : null, cotaIni: S.cotaIni, resalte: S.resalte, choques: S.choques,
     });
   }
   requestAnimationFrame(bucle);

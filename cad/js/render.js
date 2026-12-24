@@ -346,6 +346,16 @@ export function dibujar(ctx, W, H, e) {
     for (const q of p.puntos) { ctx.beginPath(); ctx.arc(q.x, q.y, 11 / v.z, 0, Math.PI * 2); ctx.stroke(); }
     ctx.restore();
   }
+  // Lugares donde se pisan dos caños (revisión previa al 3D)
+  (e.choques || []).forEach((c, i) => {
+    const r = Math.max(20, 14 / v.z);
+    ctx.save(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,59,48,0.22)'; ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 3 / v.z;
+    ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ff3b30'; ctx.font = `700 ${14 / v.z}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(String(i + 1), c.x, c.y - r - 2 / v.z);
+    ctx.restore();
+  });
   // Cursor con snap
   if (e.cursor) {
     const sobrePunto = e.canoTrazo && p.puntos.some((q) => Math.hypot(q.x - e.cursor.x, q.y - e.cursor.y) < 0.5);

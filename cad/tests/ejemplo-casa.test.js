@@ -151,3 +151,50 @@ test('3D: opción sin paredes quita MUROS y VENTANAS y deja el resto', async () 
   assert.ok(!sin.includes('MUROS') && !sin.some((n) => n.startsWith('VENTANAS')));
   assert.ok(sin.includes('PISOS') && sin.some((n) => n.startsWith('CANOS')));
 });
+
+test('3D: las llaves de luz son verticales (5 cm de base por 10 de alto)', () => {
+  const p = ejemploCasa();
+  const r = construirModelo3D(p, { derivados: [] });
+  const m = r.mallas.find((x) => x.nombre === 'ELECTRICO IUG 1');
+  assert.ok(m);
+  const q = p.puntos.find((x) => x.tipo === 'interruptor');
+  // vértices de la caja de esa llave: los que están a menos de 8 cm de ella en planta (mundo: y invertida)
+  const zs = [];
+  for (let i = 0; i < m.v.length; i += 3) if (Math.hypot(m.v[i] - q.x, m.v[i + 1] + q.y) < 8) zs.push(m.v[i + 2]);
+  assert.ok(zs.length >= 8);
+  assert.ok(Math.abs(Math.max(...zs) - Math.min(...zs) - 10) < 0.01);
+});
+
+test('3D: en las paredes no hay dos caños corriendo uno dentro del otro', () => {
+  const r = construirModelo3D(ejemploCasa(), { derivados: [] });
+  for (const m of r.mallas.filter((x) => /^CANOS (TUG|TUE)/.test(x.nombre))) {
+    const cajas = [];
+    for (let i = 0; i + 36 <= m.t.length; i += 36) {
+      const ids = m.t.slice(i, i + 36);
+      const eje = (k) => { const v = ids.map((j) => m.v[j * 3 + k]); return [Math.min(...v), Math.max(...v)]; };
+      const c = [eje(0), eje(1), eje(2)];
+      // solo piezas alineadas con los ejes: la caja envolvente de una diagonal no dice dónde está el caño
+      if ([0, 1].some((k) => Math.abs(c[k][1] - c[k][0] - 2.4) < 0.05)) cajas.push(c);
+    }
+    for (let i = 0; i < cajas.length; i++) {
+      for (let j = i + 1; j < cajas.length; j++) {
+        const s = [0, 1, 2].map((k) => Math.min(cajas[i][k][1], cajas[j][k][1]) - Math.max(cajas[i][k][0], cajas[j][k][0]));
+        // Los codos comparten a lo sumo un cubo de 2,4 cm; más largo que eso es un caño metido dentro de otro.
+        const largos = [0, 1, 2].filter((k) => s[k] > 2.5);
+        assert.ok(!(s.every((v) => v > 0.5) && largos.length), `${m.nombre}: piezas ${i} y ${j} superpuestas ${s.map((v) => v.toFixed(1))}`);
+      }
+    }
+  }
+});
+
+test('3D: la caja del aplique de pared es de 5 × 5 cm', () => {
+  const p = ejemploCasa();
+  const q = p.puntos.find((x) => x.tipo === 'aplique');
+  const r = construirModelo3D(p, { derivados: [], canos: false });
+  const m = r.mallas.find((x) => x.nombre === 'ELECTRICO IUG 1');
+  const v = [];
+  for (let i = 0; i < m.v.length; i += 3) if (Math.hypot(m.v[i] - q.x, m.v[i + 1] + q.y) < 14 && Math.abs(m.v[i + 2] - 200) < 10) v.push([m.v[i], m.v[i + 1], m.v[i + 2]]);
+  const largo = (k) => Math.max(...v.map((a) => a[k])) - Math.min(...v.map((a) => a[k]));
+  assert.ok(Math.abs(largo(2) - 5) < 0.01);
+  assert.ok(Math.abs(Math.max(largo(0), largo(1)) - 5) < 0.01);
+});

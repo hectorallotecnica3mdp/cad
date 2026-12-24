@@ -38,7 +38,10 @@ export function generarEDT(p, { fit = false } = {}) {
   const S = 220;
   const W = Math.max(1000, n * S + 160);
   const dTop = 150; // lugar para el medidor arriba
-  const H = 1215 + dTop;
+  // Cada tierra dobla hacia la barra de PAT a su propia altura: DPS, alimentación y un nivel por circuito.
+  const PASO = 16, yPe = 816, yTP = yPe + PASO, yCirc = (i) => yTP + PASO * (n - i); // el de más a la derecha, más arriba: no se cruzan
+  const yBus = yCirc(0) + 28, baja = yBus - 844; // lo que está bajo la barra de fases se corre hacia abajo
+  const H = 1215 + dTop + baja;
   const cx = W / 2;
   const x0 = (W - n * S) / 2 + S / 2;
   const prims = []; // {t:'line'|'ellipse'|'rect'|'text', ...} en px de pantalla (y hacia abajo)
@@ -95,7 +98,7 @@ export function generarEDT(p, { fit = false } = {}) {
   ln(cx, 320, cx, 470); cablesN(cx, 370, polos);
   t(cx + 58, 365, al.cables.replace(/^2 x/, `${polos} x`).replace(/^4 x/, `${polos} x`), 19, 400, 'start'); t(cx + 58, 391, caño(al.cano), 19, 400, 'start');
   // Tablero seccional
-  cajaTableros(40, 420, W - 80, 1130 - 420);
+  cajaTableros(40, 420, W - 80, 1130 + baja - 420);
   t(54, 446, 'TS', 15, 700, 'start');
   ln(cx, 470, cx, 480);
   const yc = itm(cx, 480, 0.115);
@@ -104,8 +107,9 @@ export function generarEDT(p, { fit = false } = {}) {
   dif(cx, 630);
   t(cx + 80, 694, `${polos} x ${cg.diferencial} A`, 20, 400, 'start'); t(cx + 80, 722, `${v.sensibilidadMA} mA`, 20, 400, 'start');
   t(cx + 80, 748, `Icn ${kA(v.diferencial)} kA`, 16, 400, 'start');
-  ln(cx, 780, cx, 844); cablesN(cx, 828 - 6 * polos, polos);
+  ln(cx, 780, cx, 844); cablesN(cx, 809 - 6 * polos, polos);
   // DPS (protector contra sobretensiones): derivación aguas arriba del diferencial, con su termomagnética y descarga a la barra de PAT
+  let dpsX = null;
   if (v.dps) {
     const dx = cx - 300, yd = 618;
     ln(cx, yd, dx, yd); prims.push({ t: 'dot', cx, cy: yd, r: 3.5 });
@@ -117,30 +121,39 @@ export function generarEDT(p, { fit = false } = {}) {
     rect(dx - 6, 766, 12, 22, G);
     ln(dx - 12, 796, dx + 12, 770, 2, G); ln(dx + 12, 770, dx + 3, 771, 2, G); ln(dx + 12, 770, dx + 11, 779, 2, G);
     t(dx + 26, 784, 'DPS', 18, 700, 'start');
-    ln(dx, 802, dx, 822, 3, G, '16 10');
+    dpsX = dx;
   }
   // Barra y PE
   const xa = x0 - 40, xb = x0 + (n - 1) * S + 40;
-  ln(Math.min(xa, cx - 20), 844, Math.max(xb, cx + 20), 844, 3.5);
-  ln(84, 822, Math.max(x0 + (n - 1) * S + 34, cx + 40), 822, 3, G, '16 10');
-  // Barra de PAT al costado del tablero: llegan todas las PE y sale la puesta a tierra hacia afuera
-  ln(84, 806, 84, 1020, 7, G);
-  t(100, 800, 'Barra de PAT', 14, 700, 'start');
-  ln(84, 960, -90, 960, 3, G); ln(-90, 960, -90, 1050, 3, G);
-  patJabalina(-90, 1050);
-  t(-90, 1160, 'PAT · jabalina', 14, 700); t(-90, 1178, 'Cu-Fe Ø 5/8" × 1,5 m', 13); t(-90, 1196, 'Rpat ≤ 40 Ω', 13);
-  ln(cx + 32, 430, cx + 32, 822, 3, G, '16 10');
+  ln(Math.min(xa, cx - 20), yBus, Math.max(xb, cx + 20), yBus, 3.5);
+  ln(cx, 844, cx, yBus);
+  // Barra de PAT vertical, a un costado: cada conductor de tierra dobla y llega a su borne.
+  const xPat = 84, C = 9;
+  // tramo vertical desde yDesde, codo a 45° y tramo horizontal hasta la barra
+  const tierra = (x, yDesde, y, d = '') => {
+    const s = yDesde < y ? -1 : 1;
+    ln(x, yDesde, x, y + s * C, 3, G, d); ln(x, y + s * C, x - C, y, 3, G); ln(x - C, y, xPat, y, 3, G, d);
+    prims.push({ t: 'dot', cx: xPat, cy: y, r: 6, c: G });
+  };
+  ln(xPat, yPe - 18, xPat, yCirc(0) + 18, 7, G);
+  t(xPat + 12, yPe - 14, 'Barra de PAT', 14, 700, 'start');
+  // Puesta a tierra hacia afuera, hasta la jabalina
+  ln(xPat, yTP, -90, yTP, 3, G); ln(-90, yTP, -90, 880, 3, G);
+  patJabalina(-90, 880);
+  t(-90, 990, 'PAT · jabalina', 14, 700); t(-90, 1008, 'Cu-Fe Ø 5/8" × 1,5 m', 13); t(-90, 1026, 'Rpat ≤ 40 Ω', 13);
+  tierra(cx + 32, 430, yTP, '16 10');
+  if (dpsX !== null) tierra(dpsX, 802, yPe);
   filas.forEach((f, i) => {
     const c = p.circuitos.find((q) => q.id === f.id) || {};
     const x = x0 + i * S;
-    ln(x, 844, x, 859);
-    const yEnd = itm(x, 859, 0.115);
-    ln(x, yEnd, x, 999);
-    ln(x + 34, 822, x + 34, 1014, 3, G, '16 10');
-    t(x + 50, 944, `2 x ${f.proteccion} A`, 16, 400, 'start'); t(x + 50, 966, `${v.curva} ${kA(pdcDeCircuito(p, c))} kA`, 16, 400, 'start');
+    ln(x, yBus, x, yBus + 15);
+    const yEnd = itm(x, yBus + 15, 0.115);
+    ln(x, yEnd, x, 999 + baja);
+    tierra(x + 34, 1014 + baja, yCirc(i), '16 10');
+    t(x + 50, 944 + baja, `2 x ${f.proteccion} A`, 16, 400, 'start'); t(x + 50, 966 + baja, `${v.curva} ${kA(pdcDeCircuito(p, c))} kA`, 16, 400, 'start');
     const cab = cableadoCircuito(c);
-    t(x, 1049, cab.cables, 16); t(x, 1071, caño(cab.cano), 16);
-    const nom = String(f.nombre || f.tipo); t(x, 1093, nom.length > 22 ? nom.slice(0, 21) + '…' : nom, 16, 700);
+    t(x, 1049 + baja, cab.cables, 16); t(x, 1071 + baja, caño(cab.cano), 16);
+    const nom = String(f.nombre || f.tipo); t(x, 1093 + baja, nom.length > 22 ? nom.slice(0, 21) + '…' : nom, 16, 700);
   });
   // Corrimiento hacia abajo y medidor de energía en la cabecera.
   prims.forEach((q) => { for (const k of ['y', 'y1', 'y2', 'cy']) if (typeof q[k] === 'number') q[k] += dTop; });
@@ -161,7 +174,7 @@ function aSVG(prims, W, H, fit) {
   for (const q of prims) {
     if (q.t === 'line') o.push(`<line x1="${q.x1}" y1="${q.y1}" x2="${q.x2}" y2="${q.y2}" stroke="${q.c}" stroke-width="${q.w}" stroke-linecap="round"${q.d ? ` stroke-dasharray="${q.d}"` : ''}/>`);
     else if (q.t === 'rect') o.push(`<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="#fff" stroke="${q.c || K}" stroke-width="2"/>`);
-    else if (q.t === 'dot') o.push(`<circle cx="${q.cx}" cy="${q.cy}" r="${q.r}" fill="${K}"/>`);
+    else if (q.t === 'dot') o.push(`<circle cx="${q.cx}" cy="${q.cy}" r="${q.r}" fill="${q.c || K}"/>`);
     else if (q.t === 'ellipse') o.push(`<ellipse cx="${q.cx}" cy="${q.cy}" rx="${q.rx}" ry="${q.ry}" fill="none" stroke="${K}" stroke-width="2"/>`);
     else if (q.t === 'text') o.push(`<text x="${q.x}" y="${q.y}" font-size="${q.sz}" font-weight="${q.w}" fill="${K}" text-anchor="${q.a}">${esc(q.s)}</text>`);
   }
@@ -176,7 +189,7 @@ export function primitivasEDT(p) {
   for (const q of prims) {
     if (q.t === 'line') out.push({ t: 'line', capa: q.c === G ? 'EDT_PE' : 'EDT', x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2 });
     else if (q.t === 'rect') [[q.x, q.y, q.x + q.w, q.y], [q.x + q.w, q.y, q.x + q.w, q.y + q.h], [q.x + q.w, q.y + q.h, q.x, q.y + q.h], [q.x, q.y + q.h, q.x, q.y]].forEach(([x1, y1, x2, y2]) => out.push({ t: 'line', capa: 'EDT', x1, y1, x2, y2 }));
-    else if (q.t === 'dot') [0.5, 1].forEach((f) => { for (let i = 0; i < 8; i++) { const a0 = (i / 8) * 2 * Math.PI, a1 = ((i + 1) / 8) * 2 * Math.PI; out.push({ t: 'line', capa: 'EDT', x1: q.cx + q.r * f * Math.cos(a0), y1: q.cy + q.r * f * Math.sin(a0), x2: q.cx + q.r * f * Math.cos(a1), y2: q.cy + q.r * f * Math.sin(a1) }); } });
+    else if (q.t === 'dot') [0.5, 1].forEach((f) => { for (let i = 0; i < 8; i++) { const a0 = (i / 8) * 2 * Math.PI, a1 = ((i + 1) / 8) * 2 * Math.PI; out.push({ t: 'line', capa: q.c === G ? 'EDT_PE' : 'EDT', x1: q.cx + q.r * f * Math.cos(a0), y1: q.cy + q.r * f * Math.sin(a0), x2: q.cx + q.r * f * Math.cos(a1), y2: q.cy + q.r * f * Math.sin(a1) }); } });
     else if (q.t === 'ellipse') {
       const N = 24;
       for (let i = 0; i < N; i++) {

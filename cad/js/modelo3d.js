@@ -9,8 +9,9 @@ export const ALTURA_MURO = 260;
 const ALTO_MUEBLE = { cama1: 50, cama2: 50, mesaLuz: 50, placard: 200, comoda: 85, sofa: 85, sofa2: 85, sillon: 85, mesaRatona: 40, muebleTV: 55,
   biblioteca: 180, mesa: 75, mesa6: 75, mesaRedonda: 75, silla: 90, escritorio: 75, heladera: 180, cocina: 90, mesada: 90, mesadaPileta: 90,
   lavarropas: 85, termotanque: 100, bano: 40, bidet: 40, pileta: 85, ducha: 8, banera: 55 };
-const TECHO = new Set(['luz', 'ventilador', 'ventiladorluz', 'extractor']);
-const ALTO_PUNTO = { aplique: 200, interruptor: 110, combinacion: 110, toma1: 30, toma2: 30, aire: 220, cocina: 60, cargaunica: 120, cargaespecifica: 120 };
+export const TECHO = new Set(['luz', 'ventilador', 'ventiladorluz', 'extractor']);
+const ES_LLAVE = new Set(['interruptor', 'combinacion']);
+export const ALTO_PUNTO = { aplique: 200, interruptor: 110, combinacion: 110, toma1: 30, toma2: 30, aire: 220, cocina: 60, cargaunica: 120, cargaespecifica: 120 };
 const PUERTA = { desde: 0, hasta: 205 };
 const VENTANA = { desde: 90, hasta: 210 };
 
@@ -62,6 +63,42 @@ function rect(m, s0, s1, esp) {
   return [[A[0] + n.x * h, A[1] + n.y * h], [B[0] + n.x * h, B[1] + n.y * h], [B[0] - n.x * h, B[1] - n.y * h], [A[0] - n.x * h, A[1] - n.y * h]].map(([x, y]) => mundo(x, y));
 }
 
+/**
+ * Lugares donde dos caños distintos ocupan el mismo espacio a lo largo de más de 4 cm (no cuentan los cruces).
+ * Devuelve [{x, y, z, nombres}] en coordenadas del plano, uno por zona.
+ */
+export function buscarChoques(tendidos, verticales, diametro) {
+  const out = [];
+  const anotar = (x, y, z, a, b) => {
+    if (out.some((c) => Math.hypot(c.x - x, c.y - y) < 30 && Math.abs(c.z - z) < 10)) return;
+    out.push({ x, y, z, nombres: [...new Set([a.nombre, b.nombre])] });
+  };
+  const lim = diametro - 0.2;
+  for (let i = 0; i < tendidos.length; i++) {
+    const s = tendidos[i];
+    const L = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+    if (L < 4) continue;
+    const ux = (s.b.x - s.a.x) / L, uy = (s.b.y - s.a.y) / L;
+    for (let j = i + 1; j < tendidos.length; j++) {
+      const t = tendidos[j];
+      if (t.pid === s.pid || Math.abs(t.z - s.z) >= lim) continue;
+      if ([t.a, t.b].some((v) => Math.abs((v.x - s.a.x) * uy - (v.y - s.a.y) * ux) >= lim)) continue;
+      const k0 = (t.a.x - s.a.x) * ux + (t.a.y - s.a.y) * uy, k1 = (t.b.x - s.a.x) * ux + (t.b.y - s.a.y) * uy;
+      const desde = Math.max(0, Math.min(k0, k1)), hasta = Math.min(L, Math.max(k0, k1));
+      if (hasta - desde > 4) anotar(s.a.x + ux * (desde + hasta) / 2, s.a.y + uy * (desde + hasta) / 2, s.z, s, t);
+    }
+  }
+  for (let i = 0; i < verticales.length; i++) {
+    for (let j = i + 1; j < verticales.length; j++) {
+      const s = verticales[i], t = verticales[j];
+      if (s.pid === t.pid || Math.hypot(s.x - t.x, s.y - t.y) >= lim) continue;
+      const desde = Math.max(s.z0, t.z0), hasta = Math.min(s.z1, t.z1);
+      if (hasta - desde > 4) anotar(s.x, s.y, (desde + hasta) / 2, s, t);
+    }
+  }
+  return out;
+}
+
 /** Arma las mallas del modelo. opciones: { altura, muros, muebles, electrico, canos, derivados } */
 export function construirModelo3D(p, opciones = {}) {
   const H = Number(opciones.altura) > 100 ? Number(opciones.altura) : ALTURA_MURO;
@@ -108,7 +145,7 @@ export function construirModelo3D(p, opciones = {}) {
   }
 
   const puntoPorId = new Map((p.puntos || []).map((q) => [q.id, q]));
-  const zPunto = (q) => (TECHO.has(q.tipo) ? H - 2.5 : ALTO_PUNTO[q.tipo] || 110);
+  const zPunto = (q) => (TECHO.has(q.tipo) ? H - 2.25 : ALTO_PUNTO[q.tipo] || 110);
   const mallaCirc = (c, prefijo) => {
     const clave = c ? c.id : '_sin';
     const k = `${prefijo}${clave}`;
@@ -137,13 +174,16 @@ export function construirModelo3D(p, opciones = {}) {
         if (!mejor || d < mejor.d) mejor = { d, m, t, lado: (q.x - cx) * n.x + (q.y - cy) * n.y >= 0 ? 1 : -1 };
       }
       const z = ALTO_PUNTO[q.tipo] || 110;
+      // Llaves de luz (1 punto, combinación...): caja vertical de 5 cm de base por 10 de alto.
+      // Aplique de pared: caja de 5 × 5 cm.
+      const sem = ES_LLAVE.has(q.tipo) || q.tipo === 'aplique' ? 2.5 : 7.5, sal = ES_LLAVE.has(q.tipo) ? 5 : q.tipo === 'aplique' ? 2.5 : 3.5;
       if (mejor && mejor.d < 40) {
         const { m, t, lado } = mejor, { u, n } = dirMuro(m), cara = (m.esp || ESPESOR) / 2, fondo = 4;
         const pt = (s, o) => mundo(m.x1 + u.x * s + n.x * lado * o, m.y1 + u.y * s + n.y * lado * o);
-        malla.prisma([pt(t - 7.5, cara), pt(t + 7.5, cara), pt(t + 7.5, cara + fondo), pt(t - 7.5, cara + fondo)], z - 3.5, z + 3.5);
+        malla.prisma([pt(t - sem, cara), pt(t + sem, cara), pt(t + sem, cara + fondo), pt(t - sem, cara + fondo)], z - sal, z + sal);
       } else {
         const [x, y] = mundo(q.x, q.y);
-        malla.prisma([[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], z - 3.5, z + 3.5);
+        malla.prisma([[x - sem, y - 5], [x + sem, y - 5], [x + sem, y + 5], [x - sem, y + 5]], z - sal, z + sal);
       }
     }
   }
@@ -185,10 +225,15 @@ export function construirModelo3D(p, opciones = {}) {
     tableros.prisma([[x - 25, y - 12], [x + 25, y - 12], [x + 25, y + 12], [x - 25, y + 12]], 100, 160); // gabinete
   }
 
+  let choques = [];
   // Cañerías: iluminación por el techo; tomas pegadas al muro, cada circuito a su altura. Cada caño termina en su caja y en el tablero.
   if (opciones.canos !== false) {
     const W = 1.2; // semilado de la sección (cañería de unos 2,4 cm)
+    // Lo que se va tendiendo, para revisar al final si algún caño se pisa con otro.
+    const tendidos = [], verticales = [];
+    let actual = { pid: '', nombre: '' };
     const tubo = (malla, a, b, z) => {
+      if (Math.hypot(b.x - a.x, b.y - a.y) >= 0.05) tendidos.push({ a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, z, ...actual });
       const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy);
       if (L < 0.05) return;
       const ux = dx / L, uy = dy / L, nx = -uy * W, ny = ux * W, e = W;
@@ -197,6 +242,7 @@ export function construirModelo3D(p, opciones = {}) {
     };
     const baja = (malla, pt, z0, z1) => {
       if (Math.abs(z1 - z0) < 0.5) return;
+      verticales.push({ x: pt.x, y: pt.y, z0: Math.min(z0, z1), z1: Math.max(z0, z1), ...actual });
       const [x, y] = mundo(pt.x, pt.y);
       malla.prisma([[x - W, y - W], [x + W, y - W], [x + W, y + W], [x - W, y + W]], Math.min(z0, z1) - W, Math.max(z0, z1) + W);
     };
@@ -204,18 +250,128 @@ export function construirModelo3D(p, opciones = {}) {
       const info = muroCercano(pt);
       return !info || info.d > 45 ? pt : { ...pt, ...enCara(info, W) };
     };
+    // ¿Dos recorridos corren uno encima del otro? (paralelos, a menos de un diámetro y por más de «minimo» cm)
+    const pisan = (ta, tb, minimo) => ta.some((a, i) => i && tb.some((d, j) => {
+      if (!j) return false;
+      const o = ta[i - 1], e = tb[j - 1], L = Math.hypot(a.x - o.x, a.y - o.y);
+      if (L < 0.05) return false;
+      const ux = (a.x - o.x) / L, uy = (a.y - o.y) / L;
+      if ([e, d].some((v) => Math.abs((v.x - o.x) * uy - (v.y - o.y) * ux) >= 2 * W)) return false;
+      const s0 = (e.x - o.x) * ux + (e.y - o.y) * uy, s1 = (d.x - o.x) * ux + (d.y - o.y) * uy;
+      return Math.min(L, Math.max(s0, s1)) - Math.max(0, Math.min(s0, s1)) > minimo;
+    }));
+    // En el techo los caños se separan de costado: se corre el recorrido (no sus extremos) hasta que no pise a los ya puestos.
+    const enTecho = [];
+    const correr = (tr, d) => {
+      const normal = (i) => { const L = Math.hypot(tr[i].x - tr[i - 1].x, tr[i].y - tr[i - 1].y) || 1; return { x: -(tr[i].y - tr[i - 1].y) / L, y: (tr[i].x - tr[i - 1].x) / L }; };
+      const medio = tr.map((v, i) => {
+        const a = normal(Math.max(1, i)), b = normal(Math.min(tr.length - 1, i + 1));
+        const nx = a.x + b.x, ny = a.y + b.y, L = Math.hypot(nx, ny) || 1;
+        return { x: v.x + (nx / L) * d, y: v.y + (ny / L) * d };
+      });
+      return [tr[0], ...medio, tr[tr.length - 1]];
+    };
+    const separar = (tr) => {
+      if (tr.length < 2) return tr;
+      let mejor = tr;
+      for (const d of [0, 4, -4, 8, -8, 12, -12]) {
+        const cand = d ? correr(tr, d) : tr;
+        if (!enTecho.some((o) => pisan(o, cand, 4))) { mejor = cand; break; }
+      }
+      enTecho.push(mejor);
+      return mejor;
+    };
     const circs = p.circuitos || [];
     const noIUG = circs.filter((c) => c.tipo !== 'IUG');
     const todos = canosConectores(p, opciones.derivados || []);
     const conCirc = todos.filter((k) => circs.some((c) => c.id === k.circuito));
+    let pisos3 = 0;
     conCirc.forEach((k, idx) => {
       const c = circs.find((x) => x.id === k.circuito);
       const malla = mallaCirc(c, 'cano_');
       const techo = c.tipo === 'IUG';
-      const zRun = techo ? H - 8 : 40 + 5 * Math.max(0, noIUG.indexOf(c));
-      const tramos = k.tramos.map((tr) => (techo ? tr : tr.map(sobreMuro)));
-      const vertices = tramos.flat();
-      for (const tr of tramos) for (let i = 1; i < tr.length; i++) tubo(malla, tr[i - 1], tr[i], zRun);
+      const zRun = techo ? H - 2.25 : 40 + 5 * Math.max(0, noIUG.indexOf(c)) + 3.5 * pisos3; // pisos3: niveles extra ya usados
+      // Se quitan los vértices que no cambian el rumbo (menos de 0,5 cm de desvío): menos piezas y menos aristas en SketchUp.
+      const simplificar = (tr) => {
+        if (tr.length < 3) return tr;
+        const out = [tr[0]];
+        for (let i = 1; i < tr.length - 1; i++) {
+          const a = out[out.length - 1], v = tr[i], b = tr[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y);
+          const desvio = L < 0.01 ? Math.hypot(v.x - a.x, v.y - a.y) : Math.abs((b.x - a.x) * (a.y - v.y) - (a.x - v.x) * (b.y - a.y)) / L;
+          if (v.punto || desvio >= 0.5) out.push(v);
+        }
+        out.push(tr[tr.length - 1]);
+        return out;
+      };
+      const tramos = k.tramos.map((tr) => simplificar(techo ? tr.map((v) => ({ ...v })) : tr.map(sobreMuro)));
+      let vertices = tramos.flat();
+      // Dónde entra cada caño a su caja. Techo: por el costado, a la altura de la caja. Pared: baja en vertical sobre la tapa de la caja,
+      // por su conector (en la tapa no se superponen). El último vértice del caño se lleva a ese punto: llega derecho, sin quiebres.
+      const destinoDe = (q, slot, info, enMuro, desp = 0) => {
+        if (TECHO.has(q.tipo)) { const a = anguloConector(slot); return { x: q.x + 4.2 * Math.cos(a), y: q.y + 4.2 * Math.sin(a) }; }
+        if (enMuro && q.tipo === 'aplique') return enCara(info, W, desp);
+        if (enMuro) return enCara(info, W, (slot - 2) * (ES_LLAVE.has(q.tipo) ? 0.65 : 3));
+        return { x: q.x + (slot - 2) * 2.8, y: q.y };
+      };
+      const mover = () => {
+        for (const q of p.puntos || []) {
+          if (q.circuito !== c.id || !TIPOS_PUNTO[q.tipo]) continue;
+          const info = TECHO.has(q.tipo) ? null : muroCercano(q);
+          const enM = info && info.d < 40;
+          if (q.tipo === 'aplique' && enM) {
+            // En la caja de 5 × 5 entra un caño por arriba; los demás bajan al costado y entran de lado.
+            const { u } = dirMuro(info.m);
+            const ar = [];
+            for (const tr of tramos) {
+              if (tr.length < 2) continue;
+              for (const [w, v] of [[tr[0], tr[1]], [tr[tr.length - 1], tr[tr.length - 2]]]) if (w.punto === q.id) ar.push({ w, s: (v.x - q.x) * u.x + (v.y - q.y) * u.y });
+            }
+            ar.sort((a, b) => a.s - b.s);
+            const lugares = { 1: [0], 2: [-4.5, 4.5] }[ar.length] || [-4.5, 0, 4.5, -8, 8];
+            ar.forEach((x, i) => { x.w.desp = lugares[Math.min(i, lugares.length - 1)]; });
+          }
+          for (const w of vertices) if (w.punto === q.id) Object.assign(w, destinoDe(q, w.slot, info, enM, w.desp || 0));
+        }
+      };
+      mover();
+      if (!techo) {
+        // Dos caños del circuito que corren por la misma línea de la pared van a distinta altura en todo su recorrido: no se juntan.
+        tramos.forEach((tr, i) => {
+          const usados = new Set(tramos.slice(0, i).filter((o) => pisan(o, tr, 0.5)).map((o) => o.nivel));
+          let n = 0;
+          while (usados.has(n)) n++;
+          tr.nivel = n;
+        });
+        // En cada caja, los caños que vienen de un mismo lado bajan ordenados: el de más arriba pasa por encima y baja más lejos.
+        for (const q of p.puntos || []) {
+          if (q.circuito !== c.id || !TIPOS_PUNTO[q.tipo]) continue;
+          const info = muroCercano(q);
+          if (!info || info.d >= 40) continue;
+          const { u } = dirMuro(info.m);
+          const ar = [];
+          for (const tr of tramos) {
+            if (tr.length < 2) continue;
+            for (const [w, v] of [[tr[0], tr[1]], [tr[tr.length - 1], tr[tr.length - 2]]]) {
+              if (w.punto === q.id) ar.push({ w, nivel: tr.nivel, lado: Math.sign((v.x - q.x) * u.x + (v.y - q.y) * u.y) || 1 });
+            }
+          }
+          // Orden a lo largo de la pared: primero los que vienen de un lado (de abajo hacia arriba), después los del otro.
+          ar.sort((a, b) => a.lado - b.lado || (a.lado < 0 ? a.nivel - b.nivel : b.nivel - a.nivel));
+          const lugares = { 1: [2], 2: [0, 4], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4] }[Math.min(5, ar.length)] || [];
+          ar.slice(0, 5).forEach((x, i) => { x.w.slot = lugares[i]; });
+        }
+        mover();
+      }
+      if (techo) { for (let i = 0; i < tramos.length; i++) tramos[i] = separar(tramos[i]); vertices = tramos.flat(); }
+      tramos.forEach((tr, i) => { for (const w of tr) w.pid = `${c.id}:${i}`; });
+      const deTramo = (pid) => { actual = { pid, nombre: c.nombre }; };
+      const alto = (tr) => zRun + 3.5 * (tr.nivel || 0);
+      for (const tr of tramos) {
+        for (const w of tr) w.z = alto(tr);
+        deTramo(tr[0].pid);
+        for (let i = 1; i < tr.length; i++) tubo(malla, tr[i - 1], tr[i], alto(tr));
+      }
+      pisos3 += Math.max(0, ...tramos.map((tr) => tr.nivel || 0));
       // Cada boca del circuito se une al vértice más cercano de su cañería: tramo horizontal hasta la caja y bajada hasta su altura.
       for (const q of p.puntos || []) {
         if (q.circuito !== c.id || !TIPOS_PUNTO[q.tipo]) continue;
@@ -225,15 +381,21 @@ export function construirModelo3D(p, opciones = {}) {
         const enMuro = info && info.d < 40;
         const conectores = llegadas.length ? llegadas : [null];
         for (const w of conectores) {
-          const k = w ? w.slot : 2;
-          let destino;
-          if (TECHO.has(q.tipo)) { const a = anguloConector(k); destino = { x: q.x + 4.2 * Math.cos(a), y: q.y + 4.2 * Math.sin(a) }; }
-          else if (enMuro) destino = enCara(info, W, (k - 2) * 2.8);
-          else destino = { x: q.x + (k - 2) * 2.8, y: q.y };
+          const desp = (w && w.desp) || 0;
+          const destino = destinoDe(q, w ? w.slot : 2, info, enMuro, desp);
           let origen = w;
           if (!origen) { for (const v of vertices) { const d = Math.hypot(v.x - q.x, v.y - q.y); if (!origen || d < origen.d) origen = { d, ...v }; } if (!origen || origen.d > 90) continue; }
-          tubo(malla, origen, destino, zRun);
-          baja(malla, destino, zRun, zPunto(q));
+          const zO = origen.z || zRun;
+          deTramo(origen.pid);
+          tubo(malla, origen, destino, zO);
+          if (q.tipo === 'aplique' && enMuro && desp) {
+            // Por el costado: baja hasta el centro de la caja y entra con un tramo horizontal.
+            baja(malla, destino, zO, zPunto(q));
+            tubo(malla, destino, enCara(info, W, Math.sign(desp) * (2.5 + W)), zPunto(q));
+            continue;
+          }
+          // En pared el caño termina apoyado en la tapa de la caja (llaves: 5 cm de semialto menos; tomas: 3,5).
+          baja(malla, destino, zO, enMuro ? zPunto(q) + (ES_LLAVE.has(q.tipo) ? 5 : q.tipo === 'aplique' ? 2.5 : 3.5) : zPunto(q));
         }
       }
       // Salida del tablero: el caño sube o baja hasta el tablero; cada circuito a su costado para no superponerse.
@@ -241,8 +403,9 @@ export function construirModelo3D(p, opciones = {}) {
         const desp = (idx - (conCirc.length - 1) / 2) * 3.2;
         const base = zTab.fijo ? { x: zTab.fijo.x + desp, y: zTab.fijo.y } : enCara(zTab.info, W + 12, desp);
         const v0 = tramos[0][0];
-        tubo(malla, v0, base, zRun);
-        baja(malla, base, zRun, techo ? zTab.tope : zTab.base);
+        deTramo(v0.pid);
+        tubo(malla, v0, base, v0.z || zRun);
+        baja(malla, base, v0.z || zRun, techo ? zTab.tope : zTab.base);
       }
     });
     // Alimentación: del tablero principal al seccional, por encima de las puertas.
@@ -250,6 +413,7 @@ export function construirModelo3D(p, opciones = {}) {
     if (alim && alim.tramos.length && prin) {
       const m = nueva('CANOS alimentación', 'alim');
       const zA = H - 30;
+      actual = { pid: 'alim', nombre: 'Alimentación' };
       const tr = alim.tramos[0];
       for (let i = 1; i < tr.length; i++) tubo(m, tr[i - 1], tr[i], zA);
       baja(m, { x: prin.x, y: prin.y }, zA, 160);
@@ -259,6 +423,7 @@ export function construirModelo3D(p, opciones = {}) {
         baja(m, fin, zA, zTab.tope);
       }
     }
+    choques = buscarChoques(tendidos, verticales, 2 * W);
   }
 
   const materiales = {
@@ -269,7 +434,7 @@ export function construirModelo3D(p, opciones = {}) {
     const h = /^#?([0-9a-f]{6})$/i.exec(c.color || '');
     materiales[`elec_${c.id}`] = { color: h ? [0, 2, 4].map((i) => parseInt(h[1].slice(i, i + 2), 16) / 255) : [1, 0.85, 0], alfa: 1 };
   }
-  return { mallas: mallas.filter((m) => !m.vacia), materiales, altura: H };
+  return { mallas: mallas.filter((m) => !m.vacia), materiales, altura: H, choques };
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -30,6 +30,7 @@
 
   <main id="stage">
     <canvas id="cv" role="img" aria-label="Plano de la instalación eléctrica" aria-describedby="hint"></canvas>
+    <button id="btnQuitarMarcas" class="btn" type="button" hidden style="position:absolute;left:12px;bottom:12px;z-index:5">Quitar marcas de caños</button>
     <section id="vistaEdt" hidden aria-label="EDT · Esquema de tablero">
       <div id="edtParam" class="edt-param"></div>
       <div id="edtLienzo" class="edt-lienzo"></div>
@@ -136,6 +137,7 @@
   <dialog id="dlgMateriales" class="ancho"><div class="dlg">
     <h2>Materiales (aproximado)</h2>
     <div id="materialesHtml"></div>
+    <input type="file" id="filePrecios" accept=".csv,text/csv" hidden>
     <form method="dialog" class="acciones"><button class="btn" id="btnMatCsv" type="button">⬇ Descargar CSV</button><button class="btn cerrar">Cerrar</button></form>
   </div></dialog>
 
@@ -210,6 +212,8 @@
   <dialog id="dlg3D"><div class="dlg">
     <h2>Exportar 3D para SketchUp</h2>
     <p class="ayuda">Genera un archivo COLLADA (.dae) en centímetros: muros con sus aberturas cortadas, vidrios, pisos por ambiente, y opcionalmente muebles e instalación. Cada cosa queda en su propio grupo.</p>
+    <p class="aviso"><b>Sugerencia:</b> antes de exportar, revisá el recorrido de los caños. Diferencias que en el plano casi no se notan, en SketchUp se ven mucho. Para acomodar un caño, tocalo con «Elegir» y arrastrá sus puntos 1 y 2.</p>
+    <p class="ayuda"><span id="m3dRevisionTexto"></span> <button class="btn" id="m3dVerChoques" type="button" hidden>Ver en el plano</button></p>
     <label>Altura de los muros (cm)<input id="m3dAltura" type="number" min="200" max="500" step="5" value="260"></label>
     <label class="chk"><input id="m3dMuros" type="checkbox" checked>Incluir paredes y vidrios de ventanas (sin marcar: solo pisos, instalación y lo que elijas)</label>
     <label class="chk"><input id="m3dMuebles" type="checkbox" checked>Incluir muebles (como volúmenes simples)</label>
@@ -246,7 +250,7 @@
   <dialog id="dlgAcerca"><div class="dlg">
     <h2>Acerca de CAD Eléctrico y SED</h2>
     <p>CAD de instalación eléctrica domiciliaria, simulador de tablero (SED) y esquema de tablero (EDT), para aprender y enseñar.</p>
-    <p><b>Versión 1.4.16</b></p>
+    <p><b>Versión 1.4.19</b></p>
     <p><b>Autor y desarrollo:</b><br>Héctor O. Allo<br>Técnico Mecánico Electricista<br>Docente de EEST N.º 3, EEST N.º 5 y EMFP N.º 5</p>
     <p class="ayuda">Herramienta de aprendizaje: no reemplaza el proyecto de un instalador matriculado. Símbolos y valores basados en AEA 90364 e IRAM 2010, aproximados.</p>
     <form method="dialog"><button class="btn cerrar">Cerrar</button></form>
