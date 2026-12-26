@@ -15,7 +15,6 @@ import {
   moveDevice,
   movePlug,
   plugTypes,
-  removeDevice,
   resetProtections,
   resolveShortCircuit,
   setDevicePower,
@@ -233,10 +232,12 @@ const probes = {
   red: { x: 1230, y: 270, contact: null },
   black: { x: 1320, y: 270, contact: null },
 };
+// La pinza abraza un solo conductor, sin abrir el circuito.
+const clamp = { x: 1050, y: 110, contact: null };
 let zoomScale = 1;
 let fitZoomEnabled = true;
 let hintMessage =
-  "Los circuitos del ejemplo están conectados. Accioná una llave o explorá la biblioteca.";
+  "Los circuitos del ejemplo están conectados. Accioná una llave para probarlos.";
 
 const elements = {
   simulationStatus: document.querySelector("#simulation-status"),
@@ -258,7 +259,6 @@ const elements = {
   zoomFit: document.querySelector("#zoom-fit"),
   editorHint: document.querySelector("#editor-hint"),
   removeWire: document.querySelector("#remove-wire"),
-  removeDevice: document.querySelector("#remove-device"),
   resetButton: document.querySelector("#reset-button"),
   curveWire: document.querySelector("#curve-wire"),
   cancelWire: document.querySelector("#cancel-wire"),
@@ -276,6 +276,7 @@ const elements = {
   dismissFault: document.querySelector("#dismiss-fault"),
   floatingMeter: document.querySelector("#floating-meter"),
   floatingReading: document.querySelector("#floating-reading"),
+  floatingTitle: document.querySelector("#floating-title"),
   floatingHelp: document.querySelector("#floating-help"),
 };
 
@@ -1243,7 +1244,7 @@ function contactDescription(contact) {
   return `el borne ${shortTerminalNames[terminalName]} de ${device.name}`;
 }
 
-function contactAtPoint(point) {
+function contactAtPoint(point, { onlyWires = false } = {}) {
   const matrix = elements.svg.getScreenCTM();
   const screenPoint = (x, y) => ({
     x: matrix.a * x + matrix.c * y + matrix.e,
@@ -1252,7 +1253,7 @@ function contactAtPoint(point) {
   const target = screenPoint(point.x, point.y);
   let closest = null;
   let distance = 18;
-  for (const device of state.devices) {
+  for (const device of onlyWires ? [] : state.devices) {
     for (const terminalName of getTerminalNames(device.type, device)) {
       const point = terminalPoint(device, terminalName);
       const screen = screenPoint(point.x, point.y);
@@ -1300,6 +1301,15 @@ function meterResult() {
       ? { display: "NO DISPONIBLE", help: result.error }
       : { display: `${result.value.toFixed(3)} A`, help: `En serie: ${endpoint(wire.from)} → ${endpoint(wire.to)}. Modelo ideal.` };
   }
+  if (meterMode === "clamp") {
+    if (!contactReference(clamp)) {
+      return { display: "— A", help: "Arrastrá la pinza hasta un cable, o tocá el cable que querés medir." };
+    }
+    const result = measureCurrent(state, clamp.contact.id);
+    return result.error
+      ? { display: "NO DISPONIBLE", help: result.error }
+      : { display: `${result.value.toFixed(2)} A`, help: "La pinza mide la corriente de un conductor sin cortar el circuito." };
+  }
   const red = contactReference(probes.red);
   const black = contactReference(probes.black);
   if (!red || !black) {
@@ -1322,6 +1332,8 @@ function renderMultimeter() {
   elements.floatingMeter.hidden = !meterVisible;
   elements.meterHelp.textContent = result.help;
   elements.toggleMeter.textContent = meterVisible ? "Ocultar multímetro" : "Mostrar multímetro";
+  elements.floatingTitle.textContent = meterMode === "clamp" ? "LECTURA PINZA" : "LECTURA MULTÍMETRO";
+  elements.toggleMeter.textContent = `${meterVisible ? "Ocultar" : "Mostrar"} ${meterMode === "clamp" ? "pinza" : "multímetro"}`;
   elements.multimeterLayer.replaceChildren();
   if (!meterVisible) return;
   const layer = elements.multimeterLayer;
@@ -1329,7 +1341,11 @@ function renderMultimeter() {
   addText(layer, 1072, 70, "MULTÍMETRO", "instrument-text");
   addRect(layer, 1002, 81, 141, 40, "instrument-display", 3);
   addText(layer, 1072, 107, result.display.slice(0, 15), "instrument-text");
-  addText(layer, 1072, 150, meterMode === "voltage" ? "V ~" : meterMode === "current" ? "A ~" : "CONT.", "instrument-text");
+  addText(layer, 1072, 150, meterMode === "voltage" ? "V ~" : meterMode === "current" ? "A ~" : meterMode === "clamp" ? "PINZA A ~" : "CONT.", "instrument-text");
+  if (meterMode === "clamp") {
+    renderClamp(layer);
+    return;
+  }
   for (const [name, probe] of Object.entries(probes)) {
     const point = probePosition(probe);
     const startX = name === "red" ? 1115 : 1030;
@@ -1362,6 +1378,25 @@ function renderMultimeter() {
     }));
     layer.append(handle);
   }
+}
+
+// Solo el aro que abraza el cable, unido al multímetro; la lectura sale en el visor del multímetro.
+function renderClamp(layer) {
+  const point = probePosition(clamp);
+  const scale = 1 / zoomScale; // mismo tamaño en pantalla con cualquier zoom
+  const lead = `M1072,230 C1072,290 ${point.x},${point.y + 70} ${point.x},${point.y + 12 * scale}`;
+  layer.append(svgElement("path", { d: lead, class: "probe-lead-halo black" }));
+  layer.append(svgElement("path", { d: lead, class: "probe-lead black" }));
+  const group = svgElement("g", {
+    transform: `translate(${point.x} ${point.y}) scale(${scale})`,
+    class: "meter-clamp",
+    "data-clamp": "true",
+    role: "button",
+    "aria-label": "Pinza amperométrica; arrastrar hasta un cable",
+  });
+  group.append(svgElement("circle", { r: 16, class: "clamp-hit" }));
+  group.append(svgElement("circle", { r: 10, class: "clamp-jaw" }));
+  layer.append(group);
 }
 
 function renderPowerEditor() {
@@ -1487,9 +1522,6 @@ function render() {
     : "Curvar cable";
   elements.curveWire.setAttribute("aria-pressed", String(Boolean(selectedWire?.curved)));
   elements.removeWire.disabled = !selectedWire;
-  elements.removeDevice.disabled =
-    !selectedDeviceId ||
-    isSourceType(state.devices.find(({ id }) => id === selectedDeviceId)?.type);
   elements.cancelWire.disabled = !selectedTerminal;
   elements.svg.classList.toggle("is-connecting", Boolean(selectedTerminal));
 }
@@ -1550,6 +1582,16 @@ function toSchematicPoint(event) {
 }
 
 function pointerDown(event) {
+  if (event.target.closest("[data-clamp]")) {
+    event.preventDefault();
+    clearDraftWire();
+    const position = probePosition(clamp);
+    const pointer = toSchematicPoint(event);
+    Object.assign(clamp, { x: position.x, y: position.y, contact: null });
+    drag = { kind: "clamp", pointerId: event.pointerId, offsetX: pointer.x - position.x, offsetY: pointer.y - position.y };
+    if (event.isTrusted && elements.svg.setPointerCapture) elements.svg.setPointerCapture(event.pointerId);
+    return;
+  }
   const probe = event.target.closest("[data-probe]");
   if (probe) {
     event.preventDefault();
@@ -1632,8 +1674,10 @@ function pointerDown(event) {
     selectedDeviceId = null;
     clearDraftWire();
     if (meterMode === "current") selectCurrentWire(selectedWireId);
+    if (meterMode === "clamp" && meterVisible) clamp.contact = contactAtPoint(toSchematicPoint(event), { onlyWires: true });
     setHint(meterMode === "current"
       ? "Amperímetro insertado virtualmente en el cable seleccionado."
+      : meterMode === "clamp" && clamp.contact ? "Pinza colocada en el cable."
       : "Conexión seleccionada. Podés curvarla o quitarla.");
     render();
     elements.svg.focus({ preventScroll: true });
@@ -1688,6 +1732,13 @@ function pointerMove(event) {
     const point = toSchematicPoint(event);
     probes[drag.name].x = point.x - drag.offsetX;
     probes[drag.name].y = point.y - drag.offsetY;
+    renderMultimeter();
+    return;
+  }
+  if (drag.kind === "clamp") {
+    const point = toSchematicPoint(event);
+    clamp.x = point.x - drag.offsetX;
+    clamp.y = point.y - drag.offsetY;
     renderMultimeter();
     return;
   }
@@ -1771,6 +1822,16 @@ function pointerUp(event) {
     setHint(probe.contact
       ? `Punta ${dragged.name === "red" ? "roja" : "negra"} apoyada en ${contactDescription(probe.contact)}.`
       : "Punta libre: acercala a un borne o cable para medir.");
+    render();
+    return;
+  }
+  if (dragged.kind === "clamp") {
+    const pointer = toSchematicPoint(event);
+    Object.assign(clamp, { x: pointer.x - dragged.offsetX, y: pointer.y - dragged.offsetY });
+    clamp.contact = contactAtPoint(clamp, { onlyWires: true });
+    selectedWireId = clamp.contact?.id ?? null; // resalta cuál de los cables del mazo está midiendo
+    selectedDeviceId = null;
+    setHint(clamp.contact ? "Pinza colocada en el cable." : "Pinza libre: acercá las mordazas a un cable.");
     render();
     return;
   }
@@ -1864,19 +1925,6 @@ function addPaletteDevice(type, x, y) {
   }
 }
 
-function removeSelectedDevice() {
-  if (!selectedDeviceId) return;
-  const device = state.devices.find(({ id }) => id === selectedDeviceId);
-  if (!device || isSourceType(device.type)) return;
-  state = removeDevice(state, device.id);
-  selectedDeviceId = null;
-  clearDraftWire();
-  selectedWireId = null;
-  setHint(`${device.name} y sus conexiones fueron eliminados.`);
-  render();
-  elements.svg.focus({ preventScroll: true });
-}
-
 let lastPaletteDragAt = 0;
 document.querySelectorAll("[data-add-type]").forEach((button) => {
   button.draggable = true;
@@ -1953,10 +2001,6 @@ new ResizeObserver(() => {
   if (!lib) return;
   const sec = (id) => document.querySelector(`[aria-labelledby="${id}"]`);
   const grupos = [
-    ["mando", "Mando e iluminación", [sec("control-group-title")]],
-    ["cargas", "Otras cargas", [sec("load-group-title")]],
-    ["tomas", "Tomas y tierra", [sec("outlet-group-title")]],
-    ["prot", "Protecciones", [sec("protection-group-title"), document.querySelector("#reset-button")]],
     ["instr", "Instrumentos", [sec("multimeter-title"), document.querySelector("#power-form")]],
     ["ayuda", "Ayuda", [document.querySelector(".wire-help")]],
   ];
@@ -1965,6 +2009,10 @@ new ResizeObserver(() => {
   const panel = document.createElement("div");
   panel.className = "rib-panel";
   lib.querySelectorAll(".library-heading, .library-hint").forEach((e) => e.remove());
+  // Los componentes salen del plano del CAD: acá no se agregan ni se quitan.
+  const avisosTierra = [...lib.querySelectorAll(".earth-notice")];
+  grupos[grupos.length - 1][2].push(...avisosTierra);
+  const rearmar = document.querySelector("#reset-button");
   const paneles = {};
   grupos.forEach(([id, texto, nodos]) => {
     const b = document.createElement("button");
@@ -1976,6 +2024,8 @@ new ResizeObserver(() => {
     panel.append(p); paneles[id] = p;
   });
   lib.prepend(panel); lib.prepend(tabs);
+  tabs.append(rearmar);
+  lib.querySelectorAll(".library-group").forEach((g) => { if (g.querySelector("[data-add-type]")) g.remove(); });
   const abrir = (id) => {
     tabs.querySelectorAll(".rib-tab").forEach((b) => { const on = b.dataset.tab === id; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
     Object.entries(paneles).forEach(([k, p]) => { p.hidden = k !== id; });
@@ -1986,8 +2036,8 @@ new ResizeObserver(() => {
     const b = e.target.closest(".rib-tab"); if (!b) return;
     abrir(b.classList.contains("on") ? "" : b.dataset.tab);
   });
-  let ini = "mando";
-  try { const g = localStorage.getItem("sed-cinta"); if (g !== null) ini = g; } catch {}
+  let ini = "";
+  try { const g = localStorage.getItem("sed-cinta"); if (g in paneles) ini = g; } catch {}
   abrir(ini);
 })();
 
@@ -2054,9 +2104,6 @@ elements.svg.addEventListener("keydown", (event) => {
     selectedWireId = null;
     setHint("Conexión eliminada.");
     render();
-  } else if (event.key === "Delete" && selectedDeviceId) {
-    event.preventDefault();
-    removeSelectedDevice();
   }
 });
 
@@ -2068,7 +2115,6 @@ elements.removeWire.addEventListener("click", () => {
   render();
 });
 
-elements.removeDevice.addEventListener("click", removeSelectedDevice);
 elements.cancelWire.addEventListener("click", cancelDraftWire);
 
 function selectCurrentWire(wireId) {

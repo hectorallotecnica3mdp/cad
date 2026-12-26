@@ -124,6 +124,7 @@ export function montarEDT({ modelo, descargar, aviso }) {
     vista.hidden = !activa;
     $('#cv').style.visibility = activa ? 'hidden' : '';
     document.body.classList.toggle('vista-edt', activa);
+    window.dispatchEvent(new Event('cambio-de-vista'));
     document.querySelectorAll('#selVista button').forEach((b) => { const on = b.dataset.vista === cual; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     if (activa) { zoom = 'fit'; panel.innerHTML = ''; dibujar(); }
     else window.dispatchEvent(new Event('resize'));

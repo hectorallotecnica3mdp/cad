@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { leerListaPrecios, leerPrecio, armarPresupuesto, renglonesDelComputo, csvPresupuesto, combinarListas, nuevoArticulo, csvLista, urlBusquedaPrecio } from '../js/presupuesto.js';
 import { calcularMateriales } from '../js/materiales.js';
 import { ejemploCasa } from '../js/ejemplo-casa.js';
+import { CSV_REFERENCIA } from '../js/precios-referencia.js';
 
 const CSV = `\ufeffcodigo,nombre,marca,categoria,unidad,precio
 "CB-15","Cable unipolar 1,5 mm²","","Cables","metro","750"
@@ -136,4 +137,13 @@ test('un rollo o barra se calcula por su largo, y si falta se avisa en vez de ca
   const b = armarPresupuesto(r, [{ id: 'a', codigo: '', nombre: 'Caño RS32', unidad: 'rollo', precio: 10, para: 'cano:RS32' }]);
   assert.equal(b.sinPrecio, 1);
   assert.equal(b.filas[0].sinLargo.nombre, 'Caño RS32');
+});
+
+test('la lista de referencia se lee entera y cubre casi toda la casa de ejemplo', () => {
+  const items = leerListaPrecios(CSV_REFERENCIA);
+  assert.equal(items.length, CSV_REFERENCIA.split('\n').length - 1);
+  const p = ejemploCasa();
+  const b = armarPresupuesto(renglonesDelComputo(calcularMateriales(p), p), items);
+  assert.ok(b.total > 0);
+  assert.ok(b.sinPrecio <= 10, `sin precio: ${b.sinPrecio}`);
 });

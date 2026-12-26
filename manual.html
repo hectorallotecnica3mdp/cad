@@ -15,7 +15,7 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 @media print{nav{break-inside:avoid}h2{break-after:avoid}table{break-inside:avoid}}
 </style></head><body><main>
 <h1>Manual de uso: CAD eléctrico, SED y EDT</h1>
-<p class="aut"><strong>Autor: Héctor O. Allo</strong> · Técnico Mecánico Electricista · Docente de EEST N.º 3, EEST N.º 5 y EMFP N.º 5 · Versión 1.4.24</p>
+<p class="aut"><strong>Autor: Héctor O. Allo</strong> · Técnico Mecánico Electricista · Docente de EEST N.º 3, EEST N.º 5 y EMFP N.º 5 · Versión 1.4.25</p>
 <nav aria-label="Índice" class="indice"><strong>Índice</strong><ol><li><a href="#s1">Qué es y primeros pasos</a></li><li><a href="#s2">Las tres pestañas y la pantalla del CAD</a></li><li><a href="#s3">Dibujar el plano: muros, aberturas, muebles y cotas</a></li><li><a href="#s4">Instalación eléctrica: puntos, llaves, circuitos y cañerías</a></li><li><a href="#s5">Cuadro de cargas y chequeos del maestro</a></li><li><a href="#s6">SED: simulador de tablero</a></li><li><a href="#s7">EDT: esquema de tablero</a></li><li><a href="#s8">Guardar, imprimir y exportar</a></li><li><a href="#s9">Instalación en la PC, atajos y preguntas frecuentes</a></li></ol></nav>
 <h2 id="s1">1. Qué es y primeros pasos</h2>
 <p>El sitio reúne tres herramientas para aprender instalaciones eléctricas domiciliarias: un CAD para dibujar el plano y la instalación, un simulador de tablero (SED) y el esquema de tablero (EDT). Las tres trabajan sobre el mismo proyecto: lo que cambiás en el plano se actualiza en el EDT y se puede llevar al SED.</p>
@@ -29,7 +29,7 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 </ol>
 <p>El programa funciona sin internet una vez instalado. En el navegador también se puede instalar como aplicación (Ayuda ▸ Instalar app).</p>
 <h2 id="s2">2. Las tres pestañas y la pantalla del CAD</h2>
-<p>Arriba del todo hay tres pestañas: <strong>CAD</strong>, <strong>SED</strong> y <strong>EDT</strong> (atajos Alt+1, Alt+2 y Alt+3). El EDT es la misma ventana del CAD puesta en su vista de esquema, por eso se actualiza sola cuando cambiás el plano.</p>
+<p>Arriba del todo hay tres pestañas: <strong>CAD</strong>, <strong>SED</strong> y <strong>EDT</strong> (atajos Alt+1, Alt+2 y Alt+3). El EDT es la misma ventana del CAD puesta en su vista de esquema, por eso se actualiza sola cuando cambiás el plano. En el EDT solo aparecen los menús Archivo (nuevo, abrir y guardar) y Ayuda.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -240,7 +240,7 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 <p><b>Mano de obra:</b> al final de la lista de materiales. Cuenta las bocas (cada luz o aplique con su llave, o cada toma), tableros, térmicas y jabalina. La canalización, el cableado, las cantidades y los precios se pueden cambiar, y se agregan otros trabajos. Los precios iniciales son de referencia (Electroinstalador, septiembre-octubre 2026). </p>
 <p><b>Presupuesto para el cliente:</b> completá tus datos de instalador (quedan guardados en el equipo) y los del cliente, elegí si va mano de obra, materiales o ambos, y tocá «Generar PDF del presupuesto»; en la ventana de impresión elegí «Guardar como PDF». El PDF del plano ya no lleva precios.</p>
 <p><b>Precios:</b> se editan en «Ver y editar precios». El botón 🔎 abre en el navegador una búsqueda del material (necesita internet); el precio lo anotás vos.</p>
-<p><b>Presupuesto:</b> en la misma ventana, «Cargar lista de precios (CSV)» toma el archivo de VoltPresupuesto (columnas código, nombre, marca, categoría, unidad y precio) y calcula cantidad a comprar, subtotal y total. En cada renglón podés cambiar el artículo o no incluirlo, y agregar otros (gabinete, jabalina, protector). Los renglones con ⚠ son equivalentes propuestos: revisalos. La lista queda guardada en el equipo; lo elegido, con el proyecto. «Actualizar desde archivo» cambia los precios y suma materiales nuevos sin borrar los que cargaste; «Ver y editar precios» permite corregirlos a mano, cargar materiales y descargar la lista. En un renglón sin precio, «➕ Cargar» lo agrega a la lista. También reconoce por el nombre las listas sin códigos, como la de ElectroMateriales. No incluye mano de obra.</p>
+<p><b>Presupuesto:</b> en la misma ventana, el programa arranca con una <b>lista de precios de referencia</b> (octubre 2026). <b>Son precios orientativos: revisalos y corregí los que hagan falta antes de presupuestar.</b> Con «Cargar mi lista (CSV)» podés reemplazarla por la tuya, por ejemplo el archivo de VoltPresupuesto (columnas código, nombre, marca, categoría, unidad y precio). El programa calcula cantidad a comprar, subtotal y total. En cada renglón podés cambiar el artículo o no incluirlo, y agregar otros (gabinete, jabalina, protector). Los renglones con ⚠ son equivalentes propuestos: revisalos. La lista queda guardada en el equipo; lo elegido, con el proyecto. Una vez cargada tu lista, «Actualizar desde archivo» cambia los precios y suma materiales nuevos sin borrar los que cargaste; «Ver y editar precios» permite corregirlos a mano, cargar materiales y descargar la lista. En un renglón sin precio, «➕ Cargar» lo agrega a la lista. También reconoce por el nombre las listas sin códigos, como la de ElectroMateriales. No incluye mano de obra.</p>
 <p><strong>Chequeos del maestro</strong></p>
 <p>La revisión del proyecto compara lo dibujado con la reglamentación AEA 90364-7-770 según el grado de electrificación que corresponde a la superficie cubierta. Muestra tres grupos:</p>
 <ul>
@@ -255,50 +255,17 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 <p>El SED es un banco de circuitos donde se acciona cada llave, se siguen los conductores y se observa cómo responde cada lámpara. Es una simulación educativa: el esquema es conceptual y no representa una instalación para ejecutar.</p>
 <p><strong>Abrir el proyecto del CAD en el SED</strong></p>
 <p>En el CAD, Instalación ▸ Ver en SED lleva el plano al simulador con sus circuitos ya armados. Antes hay que asignar los puntos a circuitos; si no, el programa avisa. La pestaña SED (Alt+2) hace lo mismo: cada vez que entrás, carga el plano que tenés en el CAD. Si no cambiaste nada desde la última vez, conserva el SED como lo dejaste. Cada luz y cada llave lleva el nombre del ambiente y el mismo número que en el CAD: las luces se llaman, por ejemplo, «Living-comedor 2»; las llaves, «Llave Dormitorio 6», y las combinaciones, «Living-comedor 2 A» y «Living-comedor 2 B». Las tomas se llaman «Toma Cocina 2», con un número correlativo dentro de cada ambiente, y los artefactos llevan el ambiente en su nombre («Aire acondicionado Living-comedor»). Un punto sin ambiente conserva el nombre genérico («Luz 2», «Llave simple 2»). En el tablero seccional del SED hay una barra de PAT: el PE de cada toma llega a ella y de la barra sale un conductor a la jabalina, dibujada debajo del tablero. Cada toma y cada carga de conexión fija (ACU/OCE) usa su propio borne de la barra, y las cargas ACU/OCE se cablean directo desde su termomagnética, sin toma. El tablero seccional tiene una, dos o tres filas de riel según la cantidad de circuitos (hasta 8 protecciones por riel), y las termomagnéticas y el diferencial se dibujan como módulos DIN reales. Si el EDT incluye protector contra sobretensiones, el SED dibuja el DPS con su térmica propia y su tierra a la barra de PAT; solo se dibuja y se conecta, no interviene en la simulación. Las puntas del multímetro tienen contorno claro para verse sobre el fondo oscuro.</p>
-<p><strong>Menús de componentes</strong></p>
-<p>Arriba del área de trabajo hay seis menús que despliegan su fila de componentes; tocar el menú abierto lo esconde y libera espacio.</p>
-<div class="tw"><table>
-<thead>
-<tr>
-<th>Menú</th>
-<th>Componentes</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Mando e iluminación</td>
-<td>Interruptor simple, combinación, llave de cruz, lámpara</td>
-</tr>
-<tr>
-<td>Otras cargas</td>
-<td>Cocina eléctrica (2000 W), aire acondicionado (1500 W), caloventor (2000 W); la potencia es editable</td>
-</tr>
-<tr>
-<td>Tomas y tierra</td>
-<td>Tomacorriente 2P+T 220 V, tierra de protección (PE)</td>
-</tr>
-<tr>
-<td>Protecciones</td>
-<td>Termomagnética bipolar y tetrapolar, diferencial bipolar y tetrapolar, botón Rearmar protecciones</td>
-</tr>
-<tr>
-<td>Instrumentos</td>
-<td>Multímetro didáctico y alimentación</td>
-</tr>
-<tr>
-<td>Ayuda</td>
-<td>Cómo conectar y editar cables</td>
-</tr>
-</tbody></table></div>
+<p><strong>Qué se puede hacer en el SED</strong></p>
+<p>Los componentes salen del plano del CAD: en el SED no se agregan ni se quitan. Para cambiar el tablero o las bocas, modificá el plano. Arriba quedan los menús «Instrumentos» (multímetro y potencia de la carga) y «Ayuda», y el botón «Rearmar protecciones».</p>
 <p><strong>Trabajar en el esquema</strong></p>
 <ol>
-<li>Agregá un componente arrastrándolo al esquema o haciendo clic en su botón; después se puede mover.</li>
 <li>Para conectar, elegí un borne, marcá puntos para el recorrido del cable y tocá el borne de destino.</li>
 <li>Accioná las llaves para encender las lámparas. El indicador de arriba a la derecha muestra el estado de la simulación.</li>
 <li>Si una protección dispara, «Rearmar protecciones» la vuelve a conectar.</li>
 <li>Para enchufar un artefacto, arrastrá su ficha hasta el toma; arrastrala afuera para desenchufar.</li>
 </ol>
 <p><strong>Multímetro</strong></p>
-<p>Elige el modo (tensión alterna en V, continuidad o corriente en serie en A) y arrastrá la punta roja y la negra hasta bornes o cables. En tierra de protección solo se simula continuidad: la tensión y las fallas a tierra no se simulan.</p>
+<p>Elegí el modo en «Instrumentos»: tensión alterna en V, continuidad, corriente en serie en A o <b>pinza amperométrica</b>. Con la pinza, arrastrá el aro amarillo hasta un cable (o tocá el cable); el multímetro muestra la corriente de ese conductor sin cortar el circuito; en el de tierra marca 0 A. En los otros modos, arrastrá la punta roja y la negra hasta bornes o cables. En tierra de protección solo se simula continuidad: la tensión y las fallas a tierra no se simulan.</p>
 <p><strong>Vista</strong></p>
 <ul>
 <li><p>Los botones −, el porcentaje y + cambian el&#32;</p>
@@ -466,7 +433,7 @@ nav a{color:var(--ac);text-decoration:none}nav strong{display:block;margin-botto
 <h2 id="s9">9. Instalación en la PC, atajos y preguntas frecuentes</h2>
 <p><strong>Instalación en Windows</strong></p>
 <ol>
-<li>Ejecutá <code>CAD-Electrico-y-SED-Instalador-1.4.24.exe</code> y seguí el asistente.</li>
+<li>Ejecutá <code>CAD-Electrico-y-SED-Instalador-1.4.25.exe</code> y seguí el asistente.</li>
 <li>Al terminar queda el programa en el menú Inicio y los archivos .hec se asocian con él, con ícono propio.</li>
 <li>Para desinstalar, usar Aplicaciones en la configuración de Windows.</li>
 </ol>

@@ -23,6 +23,8 @@ const MENUS = [
   { id: 'ayuda', texto: 'Ayuda', botones: [['manual', 'Manual de uso', '📖'], ['ayuda', 'Ayuda y atajos', '❓'], ['ajustes', 'Ajustes', '⚙️'], ['instalar', 'Instalar app', '📲'], ['sugerencia', 'Enviar sugerencia', '✉️'], ['acerca', 'Acerca de', 'ℹ️']] },
 ];
 
+export const MENUS_EDT = ['archivo', 'ayuda'];
+const ARCHIVO_EDT = ['nuevo', 'abrir', 'guardar', 'guardarComo'];
 export const menusDeLaCinta = MENUS.map((m) => m.id);
 
 export function montarCinta(api) {
@@ -43,8 +45,11 @@ export function montarCinta(api) {
   function dibujarSub() {
     const m = MENUS.find((x) => x.id === abierto);
     if (!m) { sub.hidden = true; sub.innerHTML = ''; return; }
+    // en el esquema de tablero solo tienen sentido los menús de archivo y ayuda
+    const edt = document.body.classList.contains('vista-edt');
+    if (edt && !MENUS_EDT.includes(m.id)) { sub.hidden = true; sub.innerHTML = ''; return; }
     let html = '';
-    if (m.botones) html = m.botones.map(([acc, t, i]) => boton(`data-acc="${acc}"`, t, i)).join('');
+    if (m.botones) html = m.botones.filter(([acc]) => !(edt && m.id === 'archivo') || ARCHIVO_EDT.includes(acc)).map(([acc, t, i]) => boton(`data-acc="${acc}"`, t, i)).join('');
     else if (m.herramientas) html = m.herramientas.map(([h, t, i]) => boton(`data-herr="${h}"`, t, i, api.herramienta() === h)).join('');
     else if (m.capas) {
       const est = api.capas();
@@ -58,7 +63,11 @@ export function montarCinta(api) {
   }
 
   function actualizar() {
-    for (const b of barraMenus.children) b.setAttribute('aria-selected', String(b.dataset.menu === abierto));
+    const edt = document.body.classList.contains('vista-edt');
+    for (const b of barraMenus.children) {
+      b.hidden = edt && !MENUS_EDT.includes(b.dataset.menu);
+      b.setAttribute('aria-selected', String(b.dataset.menu === abierto));
+    }
     dibujarSub();
   }
 
@@ -83,6 +92,7 @@ export function montarCinta(api) {
     else if (b.dataset.numeros) api.setNumeros(!api.numeros());
   });
 
+  window.addEventListener('cambio-de-vista', actualizar);
   actualizar();
   window.dispatchEvent(new Event('resize'));
   return { actualizar };

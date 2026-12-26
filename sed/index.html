@@ -8,8 +8,8 @@
       content="Simulador educativo de circuitos eléctricos domiciliarios sobre una grilla interactiva."
     />
     <title>Casa en práctica | Banco de circuitos</title>
-    <link rel="stylesheet" href="./styles.css?v=16" />
-    <script type="module" src="./src/main.js?v=37"></script>
+    <link rel="stylesheet" href="./styles.css?v=18" />
+    <script type="module" src="./src/main.js?v=39"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -40,7 +40,7 @@
             <h1>Banco de <em>circuitos</em></h1>
             <p class="intro-description">
               Accioná las llaves, seguí los conductores y observá cómo responde
-              cada lámpara. Mové los componentes o conectá otros terminales.
+              cada lámpara. Los componentes salen del plano del CAD.
             </p>
           </div>
           <div class="quick-guide">
@@ -121,6 +121,7 @@
                 <option value="voltage">Tensión alterna (V)</option>
                 <option value="continuity">Continuidad</option>
                 <option value="current">Corriente en serie (A)</option>
+                <option value="clamp">Pinza amperométrica (A)</option>
               </select>
               <output id="multimeter-reading" aria-live="polite">—</output>
               <p id="multimeter-help">Arrastrá las puntas roja y negra hasta bornes o cables.</p>
@@ -191,9 +192,6 @@
                 </button>
                 <button id="remove-wire" class="toolbar-button" type="button" disabled>
                   Quitar cable
-                </button>
-                <button id="remove-device" class="toolbar-button" type="button" disabled>
-                  Eliminar componente
                 </button>
               </div>
             </div>
@@ -276,13 +274,13 @@
               </svg>
             </div>
             <div id="floating-meter" class="floating-meter" aria-hidden="true">
-              <span>LECTURA MULTÍMETRO</span>
+              <span id="floating-title">LECTURA MULTÍMETRO</span>
               <output id="floating-reading">—</output>
               <p id="floating-help">Arrastrá las puntas roja y negra hasta bornes o cables.</p>
             </div>
             </div>
             <div class="canvas-footer">
-              <p id="editor-hint" aria-live="polite">Los circuitos del ejemplo están conectados. Accioná una llave o explorá la biblioteca.</p>
+              <p id="editor-hint" aria-live="polite">Los circuitos del ejemplo están conectados. Accioná una llave para probarlos.</p>
               <div class="wire-legend" aria-label="Colores visuales de los conductores">
                 <span><i class="wire-swatch swatch-phase"></i>Línea</span>
                 <span class="legend-tri" hidden><i class="wire-swatch swatch-phaseS"></i>Línea L2</span>

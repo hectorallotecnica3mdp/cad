@@ -11,6 +11,7 @@ import { cuadroDeCargas } from './loads.js';
 import { revisarProyecto } from './validator.js';
 import { generarDXF } from './dxf.js';
 import { urlSED } from './sed.js';
+import { CSV_REFERENCIA, FECHA_REFERENCIA } from './precios-referencia.js';
 import { calcularMateriales, htmlMateriales, aCSV } from './materiales.js';
 import { manoDeObra, htmlManoDeObra, csvManoDeObra } from './manodeobra.js';
 import { htmlDocumento, CAMPOS_INSTALADOR, CAMPOS_CLIENTE } from './documento.js';
@@ -984,7 +985,7 @@ function datosSugerencia() {
   const msg = $('#sugMsg').value.trim();
   if (!msg) { $('#sugEstado').textContent = 'Escribí primero tu mensaje.'; $('#sugMsg').focus(); return null; }
   return armarSugerencia({ tipo: $('#sugTipo').value, mensaje: msg, de: $('#sugDe').value, datos: $('#sugDatos').checked,
-    version: '1.4.24', pestana: 'CAD', pantalla: `${innerWidth}x${innerHeight}`, agente: navigator.userAgent });
+    version: '1.4.25', pestana: 'CAD', pantalla: `${innerWidth}x${innerHeight}`, agente: navigator.userAgent });
 }
 $('#sugGmail').addEventListener('click', () => { const s = datosSugerencia(); if (!s) return; window.open(s.gmail, '_blank', 'noopener'); $('#sugEstado').textContent = 'Se abrió Gmail con el mensaje listo: revisalo y tocá Enviar allá.'; });
 $('#sugMailto').addEventListener('click', () => { const s = datosSugerencia(); if (!s) return; window.open(s.mailto, '_blank'); $('#sugEstado').textContent = 'Se abrió tu programa de correo con el mensaje listo. Si no pasó nada, usá «Abrir en Gmail» o «Copiar mensaje» y escribí a tecnica3mdp@gmail.com.'; });
@@ -1087,8 +1088,15 @@ $('#fileImport').addEventListener('change', async (e) => {
 // ---------- materiales ----------
 // La lista de precios queda en este equipo; lo elegido para cada renglón se guarda con el proyecto.
 const CLAVE_PRECIOS = 'cad.precios';
+const tituloMateriales = $('#dlgMateriales h2').textContent;
 let listaPrecios = null;
 try { listaPrecios = JSON.parse(window.localStorage.getItem(CLAVE_PRECIOS)); } catch { /* sin lista */ }
+// sin una lista propia se arranca con la de referencia (no se guarda hasta que se cambie algo)
+const listaReferencia = () => ({ referencia: true, fecha: FECHA_REFERENCIA, items: leerListaPrecios(CSV_REFERENCIA) });
+if (!listaPrecios) listaPrecios = listaReferencia();
+// cambiar algunos precios de la de referencia no actualiza la fecha de todos los demás
+const listaCon = (items) => (listaPrecios.referencia ? { ...listaPrecios, editada: true, items } : { ...listaPrecios, fecha: hoy(), items });
+const AVISO_REFERENCIA = `⚠ <b>Precios de referencia de ${FECHA_REFERENCIA}.</b> Son orientativos: revisalos y corregí los que hagan falta antes de presupuestar.`;
 function guardarLista(lista) {
   listaPrecios = lista;
   try {
@@ -1106,7 +1114,7 @@ function guardarPres(cambio) {
   modelo.mutar((p) => { p.config = { ...(p.config || {}), presupuesto: { ...d, ...cambio(d) } }; });
   renderMateriales();
 }
-let verLista = false, altaDe = null; // altaDe: null, o el artículo nuevo que se está cargando
+let verLista = false, busqueda = '', altaDe = null; // altaDe: null, o el artículo nuevo que se está cargando
 const hoy = () => new Date().toLocaleDateString('es-AR');
 const UNIDADES = ['unidad', 'metro', 'rollo', 'barra', 'bolsa', 'kit', 'caja'];
 function htmlAlta() {
@@ -1125,33 +1133,41 @@ function htmlAlta() {
 }
 function htmlLista() {
   const filas = listaPrecios.items.map((i, n) => `<tr><td>${esc(i.nombre)}${i.propio ? ' <small>(cargado en el CAD)</small>' : ''}<br><small>${esc(i.codigo)} ${esc(i.unidad)}</small></td>
-    <td><input type="text" inputmode="decimal" data-precio="${n}" value="${String(i.precio).replace('.', ',')}" style="width:110px"></td>
-    <td style="white-space:nowrap"><button type="button" class="btn" data-pres-web="${esc(i.nombre)}" title="Buscar precio en internet" aria-label="Buscar precio en internet">🔎</button>${i.propio ? ` <button type="button" class="btn" data-pres-eliminar="${n}">✕</button>` : ''}</td></tr>`);
-  return `<p><input type="search" id="presBuscar" placeholder="Buscar en la lista…"> <button type="button" class="btn" data-pres-nuevo>➕ Material nuevo</button> <button type="button" class="btn" data-pres-bajar>⬇ Descargar lista</button></p>
-    <div id="presLista" class="scrollx" style="max-height:280px;overflow:auto"><table class="cc"><thead><tr><th>Material</th><th>Precio ($)</th><th></th></tr></thead><tbody>${filas.join('')}</tbody></table></div>`;
+    <td><input type="text" inputmode="decimal" data-precio="${n}" value="${String(i.precio).replace('.', ',')}" aria-label="Precio de ${esc(i.nombre)}"></td>
+    <td><button type="button" class="btn" data-pres-web="${esc(i.nombre)}" title="Buscar precio en internet" aria-label="Buscar precio en internet">🔎</button>${i.propio ? ` <button type="button" class="btn" data-pres-eliminar="${n}">✕</button>` : ''}</td></tr>`);
+  return `<div id="presBarra"><button type="button" class="btn" data-pres-editar>← Volver</button> <input type="search" id="presBuscar" placeholder="Buscar material…" value="${esc(busqueda)}"> <button type="button" class="btn" data-pres-nuevo>➕ Nuevo</button> <button type="button" class="btn" data-pres-bajar>⬇ Descargar</button></div>
+    ${altaDe ? htmlAlta() : ''}${listaPrecios.referencia ? `<p class="ayuda">${AVISO_REFERENCIA}</p>` : ''}
+    <table class="cc" id="presLista"><thead><tr><th>Material</th><th>Precio ($)</th><th></th></tr></thead><tbody>${filas.join('')}</tbody></table>`;
+}
+function filtrarLista() {
+  if (!$('#presLista')) return;
+  const t = busqueda.toLowerCase();
+  for (const tr of $('#presLista').querySelectorAll('tbody tr')) tr.hidden = !tr.cells[0].textContent.toLowerCase().includes(t);
 }
 function htmlSeccionPresupuesto(m) {
-  const cargar = `<button type="button" class="btn" data-pres-cargar>📄 ${listaPrecios ? 'Actualizar desde archivo' : 'Cargar lista de precios'} (CSV)</button>`;
-  if (!listaPrecios) return `<h3>Presupuesto</h3><p class="ayuda">Cargá el CSV de tu lista de precios (en VoltPresupuesto: Lista de precios ▸ botón «Plantilla»).</p>${cargar}`;
+  const ref = listaPrecios.referencia;
+  const cargar = `<button type="button" class="btn" data-pres-cargar>📄 ${ref ? 'Cargar mi lista' : 'Actualizar desde archivo'} (CSV)</button>`;
+  const volver = ref && !listaPrecios.editada ? '' : ' <button type="button" class="btn" data-pres-borrar>Volver a la lista de referencia</button>';
   const items = listaPrecios.items;
-  return `<h3>Presupuesto</h3><p class="ayuda">${items.length} artículos. Última actualización: ${esc(listaPrecios.fecha)}.</p>
-    <p>${cargar} <button type="button" class="btn" data-pres-editar>${verLista ? 'Cerrar la lista' : '✏️ Ver y editar precios'}</button> <button type="button" class="btn" data-pres-borrar>Quitar lista</button> <button type="button" class="btn" data-pres-csv>⬇ Descargar presupuesto</button></p>
-    ${altaDe ? htmlAlta() : ''}${verLista ? htmlLista() : ''}
+  return `<h3>Presupuesto</h3><p class="ayuda">${items.length} artículos. ${ref ? 'Lista de referencia' : 'Última actualización'}: ${esc(listaPrecios.fecha)}.</p>
+    ${ref ? `<p class="ayuda" role="alert" style="border:1px solid #d9a400;border-radius:8px;padding:8px 10px">${AVISO_REFERENCIA}</p>` : ''}
+    <p>${cargar} <button type="button" class="btn" data-pres-editar>✏️ Ver y editar precios</button> ${volver} <button type="button" class="btn" data-pres-csv>⬇ Descargar presupuesto</button></p>
+    ${altaDe ? htmlAlta() : ''}
     <div class="scrollx">${htmlPresupuesto(presupuestoActual(m), items)}</div>
     <p><select id="presExtra" style="max-width:260px">${items.map((i) => `<option value="${esc(i.id)}">${esc(i.nombre)}</option>`).join('')}</select>
     <input type="number" id="presCant" value="1" min="1" step="1" style="width:70px"> <button type="button" class="btn" data-pres-agregar>➕ Agregar</button></p>`;
 }
-// al redibujar se conserva la posición dentro de la lista
+// al redibujar se conserva la posición dentro de la ventana
 function redibujarPres() {
-  const y = $('#presLista') ? $('#presLista').scrollTop : 0;
+  const caja = $('#dlgMateriales .dlg'), y = caja.scrollTop;
   renderMateriales();
-  if ($('#presLista')) $('#presLista').scrollTop = y;
+  caja.scrollTop = y;
 }
-const cambiarItems = (items) => { guardarLista({ ...listaPrecios, fecha: hoy(), items }); redibujarPres(); };
+const cambiarItems = (items) => { guardarLista(listaCon(items)); redibujarPres(); };
 $('#materialesHtml').addEventListener('input', (e) => {
   if (e.target.id !== 'presBuscar') return;
-  const t = e.target.value.toLowerCase();
-  for (const tr of $('#presLista').querySelectorAll('tbody tr')) tr.hidden = !tr.cells[0].textContent.toLowerCase().includes(t);
+  busqueda = e.target.value;
+  filtrarLista();
 });
 $('#materialesHtml').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1170,15 +1186,15 @@ $('#materialesHtml').addEventListener('click', (e) => {
     if (nombre.trim()) window.open(urlBusquedaPrecio(nombre), '_blank', 'noopener');
     else toast('Escribí primero el nombre del material');
   } else if (tiene('borrar')) {
-    if (!window.confirm('¿Quitar la lista de precios de este equipo? Se pierden también los materiales cargados en el CAD.')) return;
-    verLista = false; altaDe = null; guardarLista(null); renderMateriales();
+    if (!window.confirm('¿Volver a la lista de referencia? Se pierden tus precios y los materiales cargados en el CAD.')) return;
+    verLista = false; altaDe = null; guardarLista(null); listaPrecios = listaReferencia(); renderMateriales();
   } else if (tiene('csv')) {
     descargar(`${nombreArchivo()}_presupuesto.csv`, '\ufeff' + csvPresupuesto(presupuestoActual()), 'text/csv;charset=utf-8');
     toast('Presupuesto descargado (CSV)');
   } else if (tiene('bajar')) {
     descargar('lista-de-precios.csv', '\ufeff' + csvLista(listaPrecios.items), 'text/csv;charset=utf-8');
     toast('Lista de precios descargada (CSV)');
-  } else if (tiene('editar')) { verLista = !verLista; renderMateriales(); }
+  } else if (tiene('editar')) { verLista = !verLista; busqueda = ''; altaDe = null; renderMateriales(); $('#dlgMateriales .dlg').scrollTop = 0; }
   else if (tiene('nuevo') || tiene('falta')) {
     const r = tiene('falta') ? presupuestoActual().filas.find((f) => f.clave === b.dataset.presFalta) : null;
     altaDe = r ? { para: r.clave, concepto: r.concepto, nombre: r.concepto, metros: r.metros !== undefined, unidad: r.metros !== undefined ? 'metro' : 'unidad' } : {};
@@ -1203,7 +1219,7 @@ $('#materialesHtml').addEventListener('click', (e) => {
       if (fila && cantidadPara(fila, item) === null) throw new Error('Para calcular cuántos comprar falta el largo: completá «Largo del rollo o barra (m)», o elegí «metro» si el precio es por metro.');
     } catch (err) { $('#altaError').textContent = err.message; return; }
     altaDe = null;
-    guardarLista({ ...listaPrecios, fecha: hoy(), items: [...listaPrecios.items, item] });
+    guardarLista(listaCon([...listaPrecios.items, item]));
     if (para) guardarPres((d) => ({ elegidos: { ...d.elegidos, [para]: item.id } }));
     else redibujarPres();
     toast(para ? 'Precio cargado en el presupuesto' : 'Material agregado a la lista');
@@ -1226,13 +1242,25 @@ $('#filePrecios').addEventListener('change', async (e) => {
     // Excel en Windows suele guardar el CSV en ANSI
     if (texto.includes('\ufffd')) texto = new TextDecoder('windows-1252').decode(bytes);
     const leidos = leerListaPrecios(texto);
-    const res = listaPrecios ? combinarListas(listaPrecios.items, leidos) : null;
-    guardarLista({ fecha: hoy(), items: res ? res.items : leidos });
+    // tu lista reemplaza a la de referencia; lo que cargaste en el CAD se conserva
+    const res = listaPrecios.referencia ? null : combinarListas(listaPrecios.items, leidos);
+    const propios = listaPrecios.items.filter((i) => i.propio);
+    guardarLista({ fecha: hoy(), items: res ? res.items : combinarListas(propios, leidos).items });
     renderMateriales();
     toast(res ? `${res.actualizados} precios actualizados y ${res.agregados} materiales nuevos` : `${leidos.length} materiales cargados`);
   } catch (err) { toast(err.message || 'No se pudo leer la lista de precios'); }
 });
+$('#dlgMateriales').addEventListener('close', () => { verLista = false; altaDe = null; });
 function renderMateriales() {
+  // la lista de precios usa toda la ventana
+  $('#dlgMateriales h2').textContent = verLista ? 'Precios de materiales' : tituloMateriales;
+  $('#btnMatCsv').hidden = verLista;
+  if (verLista) {
+    $('#materialesHtml').innerHTML = htmlLista();
+    $('#presBarra').style.top = `${$('#dlgMateriales h2').offsetHeight}px`;
+    filtrarLista();
+    return;
+  }
   const m = calcularMateriales(P(), modelo.derivados);
   const par = m.parametros;
   $('#materialesHtml').innerHTML = `<div class="params"><div class="pg">
@@ -1254,6 +1282,7 @@ function htmlSeccionDocumento() {
     <details${instalador.nombre ? '' : ' open'}><summary>Datos del instalador (quedan guardados en este equipo)</summary><div class="pg">${CAMPOS_INSTALADOR.map((c) => campo('inst', c, instalador[c[0]])).join('')}</div></details>
     <div class="params"><div class="pg">${CAMPOS_CLIENTE.map((c) => campo('cli', c, d[c[0]])).join('')}</div>
     ${chk('conMO', 'Incluir mano de obra', d.conMO)}${listaPrecios ? chk('conMat', 'Incluir materiales', d.conMat) : '<p class="ayuda">Para incluir materiales, cargá tu lista de precios.</p>'}</div>
+    ${listaPrecios.referencia && d.conMat ? `<p class="ayuda">${AVISO_REFERENCIA}</p>` : ''}
     <p><button type="button" class="btn" data-doc-pdf>🖨 Generar PDF del presupuesto</button></p>`;
 }
 // devuelve true si el cambio era de estos datos; no redibuja para no perder el foco al escribir
@@ -1335,7 +1364,8 @@ $('#materialesHtml').addEventListener('change', (e) => {
   if (n !== undefined) {
     const precio = leerPrecio(e.target.value);
     if (!(precio > 0)) { toast('El precio tiene que ser mayor que cero'); redibujarPres(); return; }
-    cambiarItems(listaPrecios.items.map((i, j) => (j === Number(n) ? { ...i, precio } : i)));
+    // se guarda sin redibujar: así no se pierde el lugar ni el campo que sigue
+    guardarLista(listaCon(listaPrecios.items.map((i, j) => (j === Number(n) ? { ...i, precio } : i))));
     return;
   }
   if (e.target.id === 'presBuscar' || e.target.closest('#presAlta') || e.target.id === 'presExtra' || e.target.id === 'presCant') return;

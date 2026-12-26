@@ -1779,3 +1779,9 @@ h2 {
 .fan-x { stroke: #6b716a; stroke-width: 2; }
 .lamp-group.is-on .fan-hub-light { fill: #fff2b8; filter: drop-shadow(0 0 10px rgba(255, 224, 120, .9)); }
 .fan-housing { fill: rgba(190, 196, 188, .16); stroke: #8f958e; stroke-width: 3; }
+/* «Rearmar protecciones» queda a la derecha de las pestañas, sin estirarse */
+.rib-tabs .reset-button { width: auto; flex: 0 0 auto; margin: 0 0 0 auto; align-self: center; padding: 6px 12px; }
+/* pinza amperométrica */
+.meter-clamp { cursor: grab; touch-action: none; }
+.clamp-hit { fill: transparent; pointer-events: all; }
+.clamp-jaw { fill: none; stroke: #f2b705; stroke-width: 4; }
