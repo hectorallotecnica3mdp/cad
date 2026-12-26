@@ -166,6 +166,9 @@ export function revisarProyecto(p, derivados) {
   if (cuadro.diferencialSubdim) {
     falta(`El diferencial (${cuadro.diferencial} A) debe ser de al menos ${cuadro.general} A, igual que el interruptor general.`, 'Protecciones', { tipo: 'circuitos' });
   }
+  if (cuadro.difPrin && cuadro.difPrin.a < cuadro.general) {
+    falta(`El diferencial del tablero principal (${cuadro.difPrin.a} A) debe ser de al menos ${cuadro.general} A, igual que el interruptor general.`, 'Protecciones', { tipo: 'circuitos' });
+  }
   if (!p.aberturas.some((o) => o.tipo === 'puerta')) {
     aviso('El plano no tiene puertas.', 'Plano', { tipo: 'general', herramienta: 'puerta' });
   }

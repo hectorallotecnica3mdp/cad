@@ -59,11 +59,12 @@ export function manoDeObra(p, { trifasico = false, datos = {}, precios = {} } = 
     sumar(`${grupo}:${op[0]}:${tramo}`, `${op[1]} (por boca)`, bocas, op[2][tramo][1]);
   }
   const principal = hayTablero ? 1 : 0;
+  const difPrin = principal && p.config && p.config.difPrin === true ? 1 : 0;
   const chico = bocas <= 24;
   const fijo = (clave, sugerida) => sumar(clave, FIJOS[clave][0], sugerida, FIJOS[clave][1]);
   if (chico) fijo('gabinete24', principal + sec);
   else { fijo('gabinete54', principal); fijo('gabinete24', sec); }
-  if (trifasico) { fijo('tmTri', principal); fijo('tmMono', circuitos); } else fijo('tmMono', principal + circuitos);
+  if (trifasico) { fijo('tmTri', principal + difPrin); fijo('tmMono', circuitos); } else fijo('tmMono', principal + difPrin + circuitos);
   fijo('jabalina', principal);
   fijo(trifasico ? 'acomTri' : 'acomMono', 0);
   const extras = (datos.extras || []).map((x, indice) => ({ ...x, indice, subtotal: x.cantidad * x.precio }));

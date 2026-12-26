@@ -21,7 +21,7 @@ import {
   toggleDevice,
   toggleWireCurve,
 } from "./simulator.js?v=14";
-import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=16";
+import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=17";
 import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=4";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
@@ -650,10 +650,13 @@ function drawPanel(parent) {
   const tri = Boolean(state.layout?.tri);
   addRect(supply, 164, 24, tri ? 292 : 212, 284, "panel-cabinet", 9);
   addText(supply, 180, 39, tri ? "CAJA DEL MEDIDOR" : "CAJA DEL MEDIDOR", "panel-heading", "start");
-  addRect(supply, tri ? 480 : 470, 24, tri ? 260 : 320, 310, "panel-cabinet", 9);
-  addRect(supply, tri ? 491 : 483, 48, tri ? 238 : 294, 272, "panel-backplate", 4);
+  // con diferencial en el principal, el marco del tablero se ensancha para contenerlo
+  const conDif = state.devices.some(({ id }) => id === "difprin");
+  const masAncho = conDif ? (tri ? 210 : 40) : 0;
+  addRect(supply, tri ? 480 : 470, 24, (tri ? 260 : 320) + masAncho, 310, "panel-cabinet", 9);
+  addRect(supply, tri ? 491 : 483, 48, (tri ? 238 : 294) + masAncho, 272, "panel-backplate", 4);
   addText(supply, tri ? 492 : 482, 39, "TABLERO PRINCIPAL", "panel-heading", "start");
-  addRect(supply, tri ? 496 : 490, 190, tri ? 226 : 280, 24, "din-rail", 3);
+  addRect(supply, tri ? 496 : 490, 190, (tri ? 226 : 280) + masAncho, 24, "din-rail", 3);
   parent.append(supply);
   const group = svgElement("g", {
     class: "panel-assembly",

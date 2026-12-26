@@ -1,6 +1,6 @@
 // Vista «EDT · Esquema de tablero» dentro del CAD: parámetros editables y esquema unifilar en vivo.
 import { generarEDT, valoresEDT, PDC_OPCIONES, CURVAS, kA } from './edt.js';
-import { cuadroDeCargas } from './loads.js';
+import { cuadroDeCargas, TIPOS_DIF } from './loads.js';
 import { PROTECCIONES } from './rules.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,7 +17,7 @@ export function montarEDT({ modelo, descargar, aviso }) {
   const opciones = (lista, actual, fmt = (x) => x) => lista.map((v) => `<option value="${v}"${Number(v) === Number(actual) ? ' selected' : ''}>${fmt(v)}</option>`).join('');
   const lista = (extra) => [...new Set([...PDC_OPCIONES, extra])].sort((a, b) => a - b);
 
-  const CLAVES = ['general', 'diferencial', 'pdcGeneral', 'pdcCircuito', 'pdcDif', 'difMA', 'curvaITM', 'dps', 'dpsA', 'dpsKA'];
+  const CLAVES = ['general', 'diferencial', 'pdcGeneral', 'pdcCircuito', 'pdcDif', 'difMA', 'curvaITM', 'dps', 'dpsA', 'dpsKA', 'difPrinA', 'difPrinMA', 'difPrinTipo'];
 
   function dibujar() {
     if (!activa) return;
@@ -33,7 +33,8 @@ export function montarEDT({ modelo, descargar, aviso }) {
         <select data-circ="${esc(f.id)}" data-campo="proteccion" title="Corriente nominal"><option value=""${f.manualProt ? '' : ' selected'}>Auto (${f.protAuto} A)</option>${opciones(PROTECCIONES, f.manualProt ? f.proteccion : -1, (x) => `${x} A`)}</select>
         <select data-circ="${esc(f.id)}" data-campo="pdc" title="Poder de corte"><option value=""${propio ? '' : ' selected'}>Común (${kAtxt(v.circuitos)})</option>${opciones(lista(c.pdc), propio ? c.pdc : -1, kAtxt)}</select>${aviso}</div>`;
     }).join('');
-    const resumen = `General ${cg.general} A · Dif. ${cg.diferencial} A / ${v.sensibilidadMA} mA · Curva ${v.curva} · DPS ${v.dps ? `${v.dpsA} A` : 'no'}`;
+    const dp = cg.difPrin;
+    const resumen = `General ${cg.general} A · Dif. ${cg.diferencial} A / ${v.sensibilidadMA} mA · ${dp ? `Dif. principal ${dp.a} A / ${dp.mA} mA ${TIPOS_DIF[dp.tipo]} · ` : ''} Curva ${v.curva} · DPS ${v.dps ? `${v.dpsA} A` : 'no'}`;
     const marca = (m) => (m ? ' <i title="Valor elegido a mano">✎</i>' : '');
     // No se redibuja el panel si hay un control enfocado (para no perder el foco).
     if (!panel.contains(document.activeElement)) {
@@ -45,6 +46,12 @@ export function montarEDT({ modelo, descargar, aviso }) {
           <label>Corriente<select data-cfg="diferencial"><option value=""${cg.diferencialManual ? '' : ' selected'}>Auto (${cg.diferencialAuto} A)</option>${opciones([25, 40, 63, 80, 100], cg.diferencialManual ? cg.diferencial : -1, (x) => `${x} A`)}</select></label>
           <label>Poder de corte<select data-cfg="pdcDif">${opciones(lista(v.diferencial), v.diferencial, kAtxt)}</select></label>
           <label>Sensibilidad<select data-cfg="difMA">${opciones([10, 30, 100, 300, v.sensibilidadMA], v.sensibilidadMA, (x) => `${x} mA`)}</select></label></fieldset>
+        <fieldset><legend>Diferencial en el tablero principal</legend>
+          <label class="edt-chk"><input type="checkbox" data-cfg="difPrin"${dp ? ' checked' : ''}> Incluir</label>
+          <label>Corriente<select data-cfg="difPrinA"${dp ? '' : ' disabled'}><option value=""${dp && p.config.difPrinA > 0 ? '' : ' selected'}>Auto (${cg.diferencialAuto} A)</option>${opciones([25, 40, 63, 80, 100], dp && p.config.difPrinA > 0 ? dp.a : -1, (x) => `${x} A`)}</select></label>
+          <label>Sensibilidad<select data-cfg="difPrinMA"${dp ? '' : ' disabled'}>${opciones([30, 100, 300], dp ? dp.mA : 30, (x) => `${x} mA`)}</select></label>
+          <label>Disparo<select data-cfg="difPrinTipo"${dp ? '' : ' disabled'}>${Object.entries(TIPOS_DIF).map(([k, n]) => `<option value="${k}"${(dp ? dp.tipo : 'demorado') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+          ${dp && dp.mA <= v.sensibilidadMA ? '<small class="edt-av">Con la misma sensibilidad que el del seccional pueden saltar los dos. Para asegurar la selectividad se usa selectivo (S) de 100 o 300 mA.</small>' : ''}</fieldset>
         <fieldset><legend>Termomagnéticas de circuitos</legend>
           <label>Curva<select data-cfg="curvaITM">${CURVAS.map((x) => `<option${x === v.curva ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
           <label>Poder de corte (común)<select data-cfg="pdcCircuito">${opciones(lista(v.circuitos), v.circuitos, kAtxt)}</select></label></fieldset>
@@ -90,7 +97,7 @@ export function montarEDT({ modelo, descargar, aviso }) {
       if (s.dataset.cfg) {
         const k = s.dataset.cfg;
         if (s.type === 'checkbox') p.config[k] = s.checked;
-        else if (k === 'curvaITM') p.config[k] = s.value;
+        else if (k === 'curvaITM' || k === 'difPrinTipo') p.config[k] = s.value;
         else p.config[k] = s.value === '' ? null : Number(s.value);
       } else if (s.dataset.circ) {
         const c = p.circuitos.find((q) => q.id === s.dataset.circ);

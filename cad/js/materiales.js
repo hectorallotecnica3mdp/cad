@@ -1,7 +1,8 @@
 // Lista de materiales aproximada a partir de las distancias del plano (lógica pura).
 import { canos, canosConectores, cableadoCircuito, cableadoAlimentacion } from './plano.js';
 import { ALTO_PUNTO, TECHO, ALTURA_MURO } from './modelo3d.js';
-import { cuadroDeCargas } from './loads.js';
+import { cuadroDeCargas, TIPOS_DIF } from './loads.js';
+import { valoresEDT } from './edt.js';
 import { TIPOS_PUNTO } from './rules.js';
 
 export const PARAM_MAT_DEFECTO = { desperdicio: 10, bajada: 0, verticales: 1 };
@@ -158,7 +159,8 @@ export function calcularMateriales(p, derivados = [], opciones = {}) {
   const polos = tri ? '4P' : '2P';
   if ((p.seccionales || []).length || p.tablero || cu.filas.length) {
     piezas.push({ grupo: 'Tablero', item: `Interruptor general ${polos} ${cu.general} A`, cantidad: 1 });
-    piezas.push({ grupo: 'Tablero', item: `Interruptor diferencial ${polos} ${cu.diferencial} A / 30 mA`, cantidad: 1 });
+    piezas.push({ grupo: 'Tablero', item: `Interruptor diferencial ${polos} ${cu.diferencial} A / ${valoresEDT(p).sensibilidadMA} mA`, cantidad: 1 });
+    if (cu.difPrin) piezas.push({ grupo: 'Tablero', item: `Interruptor diferencial ${polos} ${cu.difPrin.a} A / ${cu.difPrin.mA} mA ${TIPOS_DIF[cu.difPrin.tipo]} (tablero principal)`, cantidad: 1 });
     const termicas = new Map();
     for (const f of cu.filas) if (f.bocas || f.interruptores) sumar(termicas, f.proteccion, 1);
     for (const [a, n] of [...termicas].sort((x, y) => x[0] - y[0])) piezas.push({ grupo: 'Tablero', item: `Termomagnética bipolar ${a} A`, cantidad: n });

@@ -19,6 +19,8 @@ export function potenciaCircuito(circuito, puntos, cfg = PARAMETROS_DEFECTO) {
 
 const FASES = ['R', 'S', 'T'];
 
+export const TIPOS_DIF = { demorado: 'demorado', selectivo: 'selectivo (S)', instantaneo: 'instantáneo' };
+
 export function cuadroDeCargas(p) {
   const cfg = parametros(p);
   const V = cfg.tensionMono;
@@ -66,7 +68,14 @@ export function cuadroDeCargas(p) {
   // El diferencial debe soportar al menos la corriente nominal del interruptor general.
   const diferencialAuto = DIFERENCIALES.find((d) => d >= general) || DIFERENCIALES[DIFERENCIALES.length - 1];
   const diferencial = cfg.diferencial > 0 ? cfg.diferencial : diferencialAuto;
+  // Diferencial opcional en el tablero principal: lo decide el instalador. De entrada, 30 mA demorado.
+  const difPrin = cfg.difPrin === true ? {
+    a: cfg.difPrinA > 0 ? cfg.difPrinA : diferencialAuto,
+    mA: cfg.difPrinMA > 0 ? cfg.difPrinMA : 30,
+    tipo: TIPOS_DIF[cfg.difPrinTipo] ? cfg.difPrinTipo : 'demorado',
+  } : null;
   return {
+    difPrin,
     filas, config: cfg, sistema: trifasico ? 'tri' : 'mono',
     totalBocas: filas.reduce((s, f) => s + f.bocas, 0),
     totalVA, coef, coefAuto, demandaVA, corrienteTotal, corrienteEquilibrada,

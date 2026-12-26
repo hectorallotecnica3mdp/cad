@@ -71,3 +71,20 @@ test('EDT: corrientes editables salen del cuadro de cargas (misma fuente que SED
   p.config.dps = false;
   assert.doesNotMatch(generarEDT(p).svg, /DPS/);
 });
+
+test('diferencial del tablero principal: opcional, de entrada 30 mA demorado, y llega a todos lados', async () => {
+  const { cuadroDeCargas } = await import('../js/loads.js');
+  const { generarEDT } = await import('../js/edt.js');
+  const { descriptorSED } = await import('../js/sed.js');
+  const { nuevoProyecto } = await import('../js/model.js');
+  const p = nuevoProyecto();
+  assert.equal(cuadroDeCargas(p).difPrin, null);
+  const antes = generarEDT(p).alto;
+  p.config.difPrin = true;
+  assert.deepEqual({ ...cuadroDeCargas(p).difPrin, a: 0 }, { a: 0, mA: 30, tipo: 'demorado' });
+  assert.ok(generarEDT(p).svg.includes('30 mA demorado'));
+  assert.ok(generarEDT(p).alto > antes);
+  assert.equal(descriptorSED(p, []).difPrincipal.mA, 30);
+  p.config.difPrinMA = 300; p.config.difPrinTipo = 'selectivo';
+  assert.ok(generarEDT(p).svg.includes('300 mA selectivo (S)'));
+});

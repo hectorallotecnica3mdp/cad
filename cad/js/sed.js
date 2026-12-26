@@ -55,6 +55,7 @@ export function descriptorSED(p, derivados = []) {
   return {
     v: 2, nombre: p.nombre || 'Proyecto', sistema: cuadro.trifasico ? 'tri' : 'mono',
     general: cuadro.general, diferencial: cuadro.diferencial, circuitos,
+    ...(cuadro.difPrin ? { difPrincipal: cuadro.difPrin } : {}),
     // DPS del esquema del tablero (EDT): protector contra sobretensiones con su termomagnética, aguas arriba del diferencial.
     ...(valoresEDT(p).dps ? { dps: { a: valoresEDT(p).dpsA, kA: valoresEDT(p).dpsKA, curva: valoresEDT(p).curva } } : {}),
   };

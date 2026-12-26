@@ -182,6 +182,36 @@ export function buildStateFromCad(descriptor) {
     wires.push({ id: `wire-${wireId++}`, from, to, circuitId, kind, via, curved: via.length > 0 });
   };
 
+  // Diferencial opcional del tablero principal: va entre la térmica principal y el general del seccional.
+  const dp = descriptor.difPrincipal && Number(descriptor.difPrincipal.a) > 0 ? descriptor.difPrincipal : null;
+  if (dp) {
+    for (let i = wires.length - 1; i >= 0; i -= 1) {
+      if (wires[i].from.startsWith("principal:") && wires[i].to.startsWith("main:")) wires.splice(i, 1);
+    }
+    const tipo = { demorado: "demorado", selectivo: "selectivo", instantaneo: "instantáneo" }[dp.tipo] || "demorado";
+    const at = tri ? { x: 730, y: 70 } : { x: 700, y: 70 };
+    devices.push({ id: "difprin", type: tri ? "differential4" : "differential", name: `Dif. ${dp.a} A / ${Number(dp.mA) || 30} mA ${tipo}`, x: at.x, y: at.y, closed: true, amps: Number(dp.a), circuitId: "general" });
+    if (tri) {
+      for (let i = 0; i < 4; i += 1) {
+        const px = TRI.principal.x + POLE_X[i], dx = at.x + POLE_X[i], mx = TRI.main.x + POLE_X[i];
+        const lado = 724 - 4 * i;
+        wire(`principal:${poleName(i, "Out")}`, `difprin:${poleName(i, "In")}`, "general", KIND_BY_POLE[i],
+          [{ x: px, y: 336 + 6 * i }, { x: lado, y: 336 + 6 * i }, { x: lado, y: 62 - 8 * i }, { x: dx, y: 62 - 8 * i }]);
+        wire(`difprin:${poleName(i, "Out")}`, `main:${poleName(i, "In")}`, "general", KIND_BY_POLE[i],
+          [{ x: dx, y: 366 + 6 * i }, { x: 170 + 10 * i, y: 366 + 6 * i }, { x: 170 + 10 * i, y: 410 - 10 * i }, { x: mx, y: 410 - 10 * i }]);
+      }
+    } else {
+      wire("principal:phaseOut", "difprin:phaseIn", "general", "phase",
+        [{ x: 536, y: 337 }, { x: 676, y: 337 }, { x: 676, y: 45 }, { x: at.x + 87, y: 45 }]);
+      wire("principal:neutralOut", "difprin:neutralIn", "general", "neutral",
+        [{ x: 588, y: 345 }, { x: 686, y: 345 }, { x: 686, y: 55 }, { x: at.x + 27, y: 55 }]);
+      wire("difprin:phaseOut", "main:phaseIn", "general", "phase",
+        [{ x: at.x + 87, y: 362 }, { x: 175, y: 362 }, { x: 175, y: 405 }, { x: 218, y: 405 }]);
+      wire("difprin:neutralOut", "main:neutralIn", "general", "neutral",
+        [{ x: at.x + 27, y: 372 }, { x: 270, y: 372 }, { x: 270, y: 405 }]);
+    }
+  }
+
   const circuitos = (descriptor.circuitos || []).filter((c) => (c.puntos || []).length > 0);
   const n = circuitos.length;
   const circuits = [];

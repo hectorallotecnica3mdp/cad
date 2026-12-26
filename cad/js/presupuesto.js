@@ -120,7 +120,7 @@ function porNombre(items, clave) {
     }
   } else if (tipo === 'tablero') {
     const a = (/(\d+) A/.exec(dato) || [])[1];
-    if (!a || / 4P /.test(dato)) return null;
+    if (!a || / 4P /.test(dato) || / (demorado|selectivo|100 mA|300 mA)/.test(dato)) return null;
     pruebas = /diferencial/i.test(dato)
       ? [(n) => new RegExp(`(^id|diferencial).*2\\s*x\\s*${a}\\s*a\\b`).test(n)]
       : [(n) => new RegExp(`^itm 2\\s*x\\s*${a}\\s*a c\\b`).test(n), (n) => new RegExp(`^termomagnetica (bipolar )?2\\s*x\\s*${a}\\s*a\\b`).test(n)];
@@ -200,7 +200,7 @@ export function renglonesDelComputo(m, p) {
     if (f.grupo !== 'Tablero') continue;
     const a = Number((/(\d+) A/.exec(f.item) || [])[1]), cuatro = / 4P /.test(f.item);
     let codigo = cuatro ? '' : `TM2-${a}`;
-    if (/diferencial/i.test(f.item)) codigo = a === 25 && !cuatro ? 'DD-225' : a === 40 ? (cuatro ? 'DD-440' : 'DD-240') : '';
+    if (/diferencial/i.test(f.item)) codigo = / (demorado|selectivo|100 mA|300 mA)/.test(f.item) ? '' : a === 25 && !cuatro ? 'DD-225' : a === 40 ? (cuatro ? 'DD-440' : 'DD-240') : '';
     r.push({ clave: `tablero:${f.item}`, concepto: f.item, cantidad: f.cantidad, codigo });
   }
   for (const a of m.accesorios) {

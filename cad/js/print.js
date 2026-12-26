@@ -4,6 +4,7 @@ import { arcoSVG, canos, canosConectores, dirMuro, tramosMuro, primitivasAbertur
 import { primitivasMuebleMundo } from './muebles.js';
 import { bbox } from './geometry.js';
 import { nombreAmbiente, gradoPorSuperficie, PROTECCIONES, SECCIONES, DIFERENCIALES } from './rules.js';
+import { TIPOS_DIF } from './loads.js';
 
 export const ESCALAS = [20, 25, 50, 75, 100, 200];
 const A4 = { w: 297, h: 210 }; // horizontal
@@ -226,5 +227,5 @@ export function htmlCuadroCargas(cuadro, ed = false, caidas = null) {
     : '';
   return `<p class="cc-sis"><b>Instalación:</b> ${sistema}</p><table class="cc"><thead><tr><th>Circuito</th><th>Tipo</th><th>Bocas</th><th>Potencia (VA)</th><th>Corriente (A)</th>${caidas ? '<th>Caída (ΔU)</th>' : ''}${tri ? '<th>Fase</th>' : ''}<th>Térmica</th><th>Sección</th><th>% uso</th></tr></thead><tbody>${filas}</tbody>
   <tfoot><tr><td colspan="2">Total</td><td>${cuadro.totalBocas}</td><td>${Math.round(cuadro.totalVA)}</td><td colspan="${colsFoot + (caidas ? 1 : 0)}">${resumen}</td></tr>
-  <tr><td colspan="${(tri ? 9 : 8) + (caidas ? 1 : 0)}">Interruptor general ${tri ? 'tetrapolar ' : ''}${selGeneral} — Diferencial ${selDif} / 30 mA${!ed && (cuadro.generalManual || cuadro.diferencialManual) ? '' : ''}</td></tr></tfoot></table>${faseTabla}${caidas ? `<p class="cc-nota">Caída de tensión hasta la boca más alejada, con el recorrido del plano (cobre, ${RHO_CU.toString().replace('.', ',')} Ω·mm²/m). ${caidas.seccional ? `Incluye el seccional: ${caidas.seccional.pct.toFixed(2).replace('.', ',')} % en ${caidas.seccional.metros.toFixed(1).replace('.', ',')} m${caidas.seccional.pct > MAX_SECCIONAL_PCT ? ` (⚠ se recomienda no más de ${MAX_SECCIONAL_PCT} %)` : ''}. ` : ''}Máximo ${MAX_PCT} % (AEA 90364-7-770, 770.15.6).</p>` : ''}${ed ? '' : '<p class="cc-nota">* valor elegido manualmente</p>'}`;
+  <tr><td colspan="${(tri ? 9 : 8) + (caidas ? 1 : 0)}">Interruptor general ${tri ? 'tetrapolar ' : ''}${selGeneral} — Diferencial ${selDif} / ${cuadro.config.difMA || 30} mA${cuadro.difPrin ? ` — Diferencial en el tablero principal ${cuadro.difPrin.a} A / ${cuadro.difPrin.mA} mA ${TIPOS_DIF[cuadro.difPrin.tipo]}` : ''}</td></tr></tfoot></table>${faseTabla}${caidas ? `<p class="cc-nota">Caída de tensión hasta la boca más alejada, con el recorrido del plano (cobre, ${RHO_CU.toString().replace('.', ',')} Ω·mm²/m). ${caidas.seccional ? `Incluye el seccional: ${caidas.seccional.pct.toFixed(2).replace('.', ',')} % en ${caidas.seccional.metros.toFixed(1).replace('.', ',')} m${caidas.seccional.pct > MAX_SECCIONAL_PCT ? ` (⚠ se recomienda no más de ${MAX_SECCIONAL_PCT} %)` : ''}. ` : ''}Máximo ${MAX_PCT} % (AEA 90364-7-770, 770.15.6).</p>` : ''}${ed ? '' : '<p class="cc-nota">* valor elegido manualmente</p>'}`;
 }

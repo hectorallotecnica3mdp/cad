@@ -125,3 +125,17 @@ test("las dos térmicas de cabecera llevan el calibre del plano", () => {
     for (const id of ["main", "principal"]) assert.equal(state.devices.find((d) => d.id === id).amps, 32, `${sistema} ${id}`);
   }
 });
+
+test("el diferencial del tablero principal queda en serie y al abrirlo deja sin tensión", async () => {
+  const { getLoadStates, toggleDevice } = await import("../src/simulator.js?v=14");
+  for (const sistema of ["mono", "tri"]) {
+    const state = buildStateFromCad({ v: 2, sistema, general: 25, diferencial: 40, difPrincipal: { a: 40, mA: 30, tipo: "demorado" },
+      circuitos: [{ id: "t", nombre: "Tomas", tipo: "TUG", proteccion: 16, puntos: [{ id: "1", tipo: "toma1", x: 0, y: 0 }] }] });
+    assert.ok(state.devices.some((d) => d.id === "difprin"));
+    assert.ok(!state.wires.some((w) => w.from.startsWith("principal:") && w.to.startsWith("main:")));
+    const encendidas = (s) => Object.values(getLoadStates(s));
+    const conCarga = encendidas(state);
+    assert.ok(encendidas(toggleDevice(state, "difprin")).every((v) => !v));
+    assert.equal(conCarga.length, encendidas(state).length);
+  }
+});

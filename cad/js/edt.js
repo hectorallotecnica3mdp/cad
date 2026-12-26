@@ -1,6 +1,6 @@
 // EDT · Esquema de tablero: esquema unifilar con la simbología normalizada (termomagnética, diferencial, PE).
 // Función pura: arma el SVG a partir del proyecto. [aproximado: símbolos según IRAM 2010 / AEA 90364, a verificar con la norma]
-import { cuadroDeCargas } from './loads.js';
+import { cuadroDeCargas, TIPOS_DIF } from './loads.js';
 import { cableadoCircuito, cableadoAlimentacion } from './plano.js';
 
 export const PDC_DEFECTO = { general: 6, circuitos: 4.5, diferencial: 6, sensibilidadMA: 30 };
@@ -90,7 +90,8 @@ export function generarEDT(p, { fit = false } = {}) {
   cajaTableros(cx - 180, 40, 360, 280);
   t(cx - 168, 66, 'TP', 15, 700, 'start');
   const yb = itm(cx, 70, 0.13);
-  ln(cx, yb, cx, 320);
+  const dp = cg.difPrin;
+  if (!dp) ln(cx, yb, cx, 320);
   t(cx + 58, 130, `${polos} x ${cg.general} A`, 20, 400, 'start'); t(cx + 58, 158, `${v.curva} ${kA(v.general)} kA`, 20, 400, 'start');
   ln(cx + 32, 40, cx + 32, 430, 3, G, '16 10');
   // Alimentación seccional
@@ -156,6 +157,15 @@ export function generarEDT(p, { fit = false } = {}) {
     t(x, 1049 + baja, cab.cables, 16); t(x, 1071 + baja, caño(cab.cano), 16);
     const nom = String(f.nombre || f.tipo); t(x, 1093 + baja, nom.length > 22 ? nom.slice(0, 21) + '…' : nom, 16, 700);
   });
+  // Diferencial en el tablero principal (opcional): se abre lugar dentro del TP corriendo hacia abajo todo lo demás.
+  let extra = 0;
+  if (dp) {
+    extra = 190;
+    prims.forEach((q) => { for (const k of ['y', 'y1', 'y2', 'cy']) if (typeof q[k] === 'number' && q[k] > yb) q[k] += extra; });
+    ln(cx, yb, cx, 230); dif(cx, 230); ln(cx, 380, cx, 320 + extra);
+    t(cx + 80, 294, `${polos} x ${dp.a} A`, 20, 400, 'start'); t(cx + 80, 322, `${dp.mA} mA ${TIPOS_DIF[dp.tipo]}`, 18, 400, 'start');
+    t(cx + 80, 348, `Icn ${kA(v.diferencial)} kA`, 16, 400, 'start');
+  }
   // Corrimiento hacia abajo y medidor de energía en la cabecera.
   prims.forEach((q) => { for (const k of ['y', 'y1', 'y2', 'cy']) if (typeof q[k] === 'number') q[k] += dTop; });
   const mL = 230;
@@ -166,7 +176,7 @@ export function generarEDT(p, { fit = false } = {}) {
   t(cx + mL, 101, 'kWh', 17, 700);
   t(cx + mL + 58, 90, 'Medidor de energía', 17, 700, 'start'); t(cx + mL + 58, 112, cg.trifasico ? '3 x 380 V ~ 50 Hz' : '1 x 220 V ~ 50 Hz', 15, 400, 'start');
   ln(cx + mL, 95 + R, cx + mL, 40 + dTop + 30);
-  return { svg: aSVG(prims, W + mL, H, fit), ancho: W + mL, alto: H, prims };
+  return { svg: aSVG(prims, W + mL, H + extra, fit), ancho: W + mL, alto: H + extra, prims };
 }
 
 /** Dibuja las primitivas como SVG. */
