@@ -5,7 +5,7 @@ import {
   internalConnections,
   loadDefaults,
   validateTerminal,
-} from "./simulator.js?v=14";
+} from "./simulator.js?v=16";
 
 export const SUPPLY_VOLTAGE = 220; // fase–neutro
 // Alimentación trifásica: tres fuentes de 220 V desfasadas 120° (tensión entre fases ≈ 381 V).

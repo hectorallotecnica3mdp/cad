@@ -1785,3 +1785,23 @@ h2 {
 .meter-clamp { cursor: grab; touch-action: none; }
 .clamp-hit { fill: transparent; pointer-events: all; }
 .clamp-jaw { fill: none; stroke: #f2b705; stroke-width: 4; }
+
+.n-bar { fill: #3d7fd6; stroke: #1f4a85; stroke-width: 1.5; }
+.n-halo { fill: rgba(61, 127, 214, .12); stroke: #5b9bf0; stroke-width: 1.5; stroke-dasharray: 5 3; }
+.n-label { fill: #9cc6ff; font: 800 12px "Segoe UI", sans-serif; text-anchor: middle; letter-spacing: .6px; }
+.n-num { fill: #9cc6ff; font: 700 8px "Segoe UI", sans-serif; }
+
+.f-bar { fill: #a5603f; stroke: #5e311d; stroke-width: 1.5; }
+.f-halo { fill: rgba(185, 110, 75, .14); stroke: #c98566; stroke-width: 1.5; stroke-dasharray: 5 3; }
+.f-label { fill: #f0bca2; font: 800 10px "Segoe UI", sans-serif; text-anchor: middle; letter-spacing: .4px; }
+.f-num { fill: #f0bca2; font: 700 8px "Segoe UI", sans-serif; }
+.ferrule { pointer-events: none; }
+.ferrule-tube { fill: #d9dde0; stroke: #6d7378; stroke-width: .6; }
+.ferrule-collar { fill: #b9785c; stroke: #1b1d1f; stroke-width: .9; }
+.ferrule-s15 { fill: #17191b; stroke: #d5d9dc; }
+.ferrule-s25 { fill: #2f7fe0; }
+.ferrule-s4 { fill: #9aa0a6; }
+.ferrule-s6 { fill: #f2c21b; }
+.ferrule-s10 { fill: #d6362b; }
+.ferrule-s16 { fill: #2458b8; }
+.ferrule-s25, .ferrule-s4, .ferrule-s6, .ferrule-s10, .ferrule-s16 { stroke: #14171a; }

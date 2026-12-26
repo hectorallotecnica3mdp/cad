@@ -127,7 +127,7 @@ test("las dos térmicas de cabecera llevan el calibre del plano", () => {
 });
 
 test("el diferencial del tablero principal queda en serie y al abrirlo deja sin tensión", async () => {
-  const { getLoadStates, toggleDevice } = await import("../src/simulator.js?v=14");
+  const { getLoadStates, toggleDevice } = await import("../src/simulator.js?v=16");
   for (const sistema of ["mono", "tri"]) {
     const state = buildStateFromCad({ v: 2, sistema, general: 25, diferencial: 40, difPrincipal: { a: 40, mA: 30, tipo: "demorado" },
       circuitos: [{ id: "t", nombre: "Tomas", tipo: "TUG", proteccion: 16, puntos: [{ id: "1", tipo: "toma1", x: 0, y: 0 }] }] });
@@ -137,5 +137,35 @@ test("el diferencial del tablero principal queda en serie y al abrirlo deja sin 
     const conCarga = encendidas(state);
     assert.ok(encendidas(toggleDevice(state, "difprin")).every((v) => !v));
     assert.equal(conCarga.length, encendidas(state).length);
+  }
+});
+
+test("barra de neutro: al diferencial le sale un solo neutro y cada térmica tiene el suyo", () => {
+  for (const sistema of ["mono", "tri"]) {
+    const state = buildStateFromCad({ v: 2, sistema, general: 25, diferencial: 40,
+      circuitos: [1, 2, 3].map((i) => ({ id: `c${i}`, nombre: `TUG ${i}`, tipo: "TUG", proteccion: 16, puntos: [{ id: `p${i}`, tipo: "toma1", x: i * 100, y: 0 }] })) });
+    const en = (ref) => state.wires.filter((w) => w.from === ref || w.to === ref).length;
+    assert.equal(en("differential:neutralOut"), 1);
+    for (const i of [1, 2, 3]) {
+      assert.equal(en(`nbar:neutral${i}`), 1);
+      assert.equal(en(`breaker-c${i}:neutralIn`), 1);
+    }
+  }
+});
+
+test("en ningún borne entran más de dos cables y de cada térmica sale uno solo", () => {
+  const circuitos = [
+    { id: "l", nombre: "IUG", tipo: "IUG", proteccion: 10, puntos: [
+      { id: "s1", tipo: "interruptor", x: 0, y: 0, comanda: ["a", "b", "c"] }, { id: "s2", tipo: "interruptor", x: 500, y: 0, comanda: ["d"] },
+      { id: "a", tipo: "luz", x: 20, y: 20 }, { id: "b", tipo: "luz", x: 40, y: 20 }, { id: "c", tipo: "luz", x: 60, y: 20 }, { id: "d", tipo: "luz", x: 520, y: 20 }] },
+    ...[1, 2, 3, 4, 5].map((i) => ({ id: `t${i}`, nombre: `TUG ${i}`, tipo: "TUG", proteccion: 16, puntos: Array.from({ length: i === 1 ? 11 : 3 }, (_, k) => ({ id: `p${i}-${k}`, tipo: "toma1", x: k * 100, y: i * 100 })) })),
+  ];
+  for (const sistema of ["mono", "tri"]) {
+    const state = buildStateFromCad({ v: 2, sistema, general: 40, diferencial: 40, circuitos });
+    const n = {};
+    for (const w of state.wires) for (const t of [w.from, w.to]) if (!t.startsWith("patbar:rod")) n[t] = (n[t] || 0) + 1;
+    assert.deepEqual(Object.entries(n).filter(([, v]) => v > 2), [], sistema);
+    for (const c of circuitos) for (const polo of ["phaseOut", "neutralOut"]) assert.equal(n[`breaker-${c.id}:${polo}`], 1, `${sistema} ${c.id} ${polo}`);
+    assert.equal(state.devices.some((d) => d.id === "pbar"), sistema === "mono");
   }
 });

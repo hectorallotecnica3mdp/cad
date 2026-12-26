@@ -10,7 +10,7 @@
 //   alimentación 3F+N, medidor trifásico, interruptor principal, general y diferencial tetrapolares, y cada
 //   termomagnética bipolar toma su fase (R, S o T) del diferencial.
 // Se transporta por URL como  #cad=<JSON en base64url>.
-import { createInitialState, loadDefaults } from "./simulator.js?v=14";
+import { createInitialState, loadDefaults } from "./simulator.js?v=16";
 
 const BASE_IDS = new Set(["source", "meter", "principal", "main", "differential"]);
 const SWITCH_TYPES = new Set(["interruptor", "combinacion"]);
@@ -164,6 +164,42 @@ export function agruparIluminacion(puntos, avisos = []) {
   return groups;
 }
 
+// Reemplaza los cables que salen juntos de un mismo borne por una cadena: borne → primera caja → segunda caja → …
+// Eléctricamente es lo mismo, y en ningún borne quedan más de dos cables.
+export function derivarEnCajas(wires, circuitos) {
+  const porBorne = new Map();
+  for (const w of wires) {
+    if (!circuitos.has(w.circuitId) || (w.kind !== "phase" && w.kind !== "neutral")) continue;
+    if (!porBorne.has(w.from)) porBorne.set(w.from, []);
+    porBorne.get(w.from).push(w);
+  }
+  // Puntos por los que un cable llega a su caja: el que ya va por el carril horizontal, o ese y la bajada.
+  const llegada = (via) => {
+    const n = via.length;
+    if (!n) return [];
+    return n < 2 || via[n - 1].y === via[n - 2].y ? [via[n - 1]] : [via[n - 2], via[n - 1]];
+  };
+  for (const grupo of porBorne.values()) {
+    if (grupo.length < 2) continue;
+    const originales = grupo.map((w) => ({ to: w.to, via: w.via }));
+    for (let i = 1; i < grupo.length; i += 1) {
+      const antes = llegada(originales[i - 1].via), ahora = llegada(originales[i].via);
+      let salto = [];
+      if (antes.length && ahora.length && antes[0].y !== ahora[0].y) {
+        const x = originales[i].via[1]?.x ?? antes[0].x; // otra fila: baja por el carril del circuito
+        salto = [{ x, y: antes[0].y }, { x, y: ahora[0].y }];
+      }
+      grupo[i].from = originales[i - 1].to;
+      // El cable que sigue a la otra caja va apenas corrido del que llega, para que se vean los dos en el borne.
+      const salida = antes.slice().reverse().map((p) => ({ x: p.x + 8, y: p.y - 8 }));
+      const fin = salida[salida.length - 1];
+      const codo = fin && ahora.length && !salto.length ? [{ x: ahora[0].x, y: fin.y }] : [];
+      grupo[i].via = [...salida, ...codo, ...salto.map((p, j) => (j === 0 ? { x: p.x, y: p.y - 8 } : p)), ...ahora];
+      grupo[i].curved = grupo[i].via.length > 0;
+    }
+  }
+}
+
 export function buildStateFromCad(descriptor) {
   const avisos = [];
   const tri = descriptor.sistema === "tri";
@@ -230,8 +266,8 @@ export function buildStateFromCad(descriptor) {
   const isSocketItem = (p) => !SWITCH_TYPES.has(p.tipo) && p.tipo !== "luz" && p.tipo !== "aplique" && p.tipo !== "ventilador" && p.tipo !== "ventiladorluz" && p.tipo !== "extractor";
   const nPE = Math.max(1, circuitos.filter((c) => c.tipo !== "IUG").reduce((t, c) => t + c.puntos.filter(isSocketItem).length, 0));
   const nPEtot = nPE + (dps ? 1 : 0); // la descarga del DPS ocupa el último borne de la barra
-  const lanePitch = Math.max(2, Math.min(6, Math.floor(96 / nPEtot)));
-  const barX = 34 + lanePitch * nPEtot + 12;
+  const lanePitch = Math.max(2, Math.min(5, Math.floor(70 / nPEtot)));
+  const barX = 34 + lanePitch * nPEtot + 28; // lugar para que las tierras entren derechas
   const pitch = Math.max(11, Math.min(18, Math.floor(240 / nPEtot)));
   const barH = 30 + nPEtot * pitch;
   const gx0 = barX + 26 + 70; // carriles verticales de fase/neutro: a la derecha de la barra y de la jabalina
@@ -277,6 +313,28 @@ export function buildStateFromCad(descriptor) {
     dpsEnd = dpsX + itmW;
   }
 
+  // Barra de neutro, a la derecha de las térmicas: un solo cable llega del diferencial y de ella sale uno a cada térmica
+  // (en un borne no entran más de uno o dos cables).
+  const nbX = breakerX0 + BREAKER_STEP * Math.max(perRail - 1, 0) + 104 + 70 + 4 * n; // lugar para que entren derechos
+  const nbPitch = 18;
+  const porFase = new Map(); // en trifásica, térmicas ya alimentadas por cada fase
+  const enFase = (f) => circuitos.filter((c, k) => (PHASE_IDS.includes(c.fase) ? c.fase : PHASE_IDS[k % 3]) === f).length;
+  // En monofásico, con más de dos térmicas la fase del diferencial va a una barra de fase (en un borne entran dos cables como mucho).
+  const conBarraFase = !tri && n > 2;
+  const pbX = nbX + 26 + 56 + 2 * n;
+  const nbEnd = n ? (conBarraFase ? pbX + 60 : nbX + 70) : 0;
+  if (conBarraFase) {
+    devices.push({ id: "pbar", type: "phaseBar", name: "BARRA DE FASE", x: pbX, y: 420, circuitId: "general", terminalCount: n, pitch: nbPitch });
+    wire("differential:phaseOut", "pbar:phaseIn", "general", "phase", [{ x: 405, y: 700 }, { x: pbX + 13, y: 700 }]);
+  }
+  if (n) {
+    devices.push({ id: "nbar", type: "neutralBar", name: "BARRA DE NEUTRO", x: nbX, y: 420, circuitId: "general", terminalCount: n, pitch: nbPitch });
+    const nx = tri ? TRI.differential.x + POLE_X[3] : 345;
+    const yf = 690;
+    wire("differential:neutralOut", "nbar:neutralIn", "general", "neutral",
+      [{ x: nx, y: yf }, { x: nbX + 13, y: yf }]);
+  }
+
   circuitos.forEach((c, k) => {
     const rail = Math.floor(k / perRail);
     const col = k % perRail;
@@ -288,23 +346,38 @@ export function buildStateFromCad(descriptor) {
     const name = tri ? `${c.tipo} · ${c.proteccion || "?"} A · ${fase}` : label.length > 16 ? `${c.tipo} · ${c.proteccion} A` : label;
     devices.push({ id: breakerId, type: "breaker", name, x: bx, y: by, closed: true, circuitId: c.id });
 
-    // Alimentación desde el diferencial: sube por la izquierda de cada protección.
+    // Alimentación desde el diferencial: la fase sube por la izquierda de cada protección (en trifásica, R, S o T).
     if (tri) {
-      // La fase sale del diferencial tetrapolar (R, S o T) y el neutro del cuarto polo.
-      const feed = 680 + rail * ROW_STEP + col * Math.min(4, 30 / perRail);
-      const fx = TRI.differential.x + POLE_X[PHASE_IDS.indexOf(fase)];
-      const nx = TRI.differential.x + POLE_X[3];
-      wire(`differential:phase${fase}Out`, `${breakerId}:phaseIn`, "general", KIND_BY_POLE[PHASE_IDS.indexOf(fase)],
-        [{ x: fx, y: feed }, { x: bx - 20, y: feed }, { x: bx - 20, y: by - 22 }, { x: bx + 26, y: by - 22 }]);
-      wire("differential:neutralOut", `${breakerId}:neutralIn`, "general", "neutral",
-        [{ x: nx, y: feed + 2 }, { x: bx - 8, y: feed + 2 }, { x: bx - 8, y: by - 31 }, { x: bx + 78, y: by - 31 }]);
+      const pole = PHASE_IDS.indexOf(fase);
+      const previa = porFase.get(fase);
+      if (previa && enFase(fase) > 2) {
+        // Más de dos térmicas en la misma fase: se puentean de una a la siguiente.
+        const y1 = previa.by - 22, y2 = by - 22;
+        const salto = y1 === y2 ? [] : [{ x: breakerX0 - 30, y: y1 }, { x: breakerX0 - 30, y: y2 }];
+        wire(`${previa.id}:phaseIn`, `${breakerId}:phaseIn`, "general", KIND_BY_POLE[pole],
+          [{ x: previa.bx + 26, y: y1 }, ...salto, { x: bx + 26, y: y2 }]);
+      } else {
+        const feed = 680 + rail * ROW_STEP + col * Math.min(4, 30 / perRail);
+        const fx = TRI.differential.x + POLE_X[pole];
+        wire(`differential:phase${fase}Out`, `${breakerId}:phaseIn`, "general", KIND_BY_POLE[pole],
+          [{ x: fx, y: feed }, { x: bx - 20, y: feed }, { x: bx - 20, y: by - 22 }, { x: bx + 26, y: by - 22 }]);
+      }
+      porFase.set(fase, { id: breakerId, bx, by });
+    } else if (conBarraFase) {
+      const gxF = pbX - 40 - 2 * k;
+      const yF = by - 22 + (col % 6);
+      wire(`pbar:phase${k + 1}`, `${breakerId}:phaseIn`, "general", "phase",
+        [{ x: gxF, y: 442 + k * nbPitch }, { x: gxF, y: yF }, { x: bx + 26, y: yF }]);
     } else {
       const feed = 680 + rail * ROW_STEP + col * 4;
       wire("differential:phaseOut", `${breakerId}:phaseIn`, "general", "phase",
         [{ x: 405, y: feed }, { x: bx - 20, y: feed }, { x: bx - 20, y: by - 22 }, { x: bx + 26, y: by - 22 }]);
-      wire("differential:neutralOut", `${breakerId}:neutralIn`, "general", "neutral",
-        [{ x: 345, y: feed + 2 }, { x: bx - 8, y: feed + 2 }, { x: bx - 8, y: by - 31 }, { x: bx + 78, y: by - 31 }]);
     }
+    // El neutro viene de su borne de la barra y entra por arriba.
+    const gxBar = nbX - 40 - 4 * k;
+    const yN = by - 31 - (col % 6) * 2;
+    wire(`nbar:neutral${k + 1}`, `${breakerId}:neutralIn`, "general", "neutral",
+      [{ x: gxBar, y: 442 + k * nbPitch }, { x: gxBar, y: yN }, { x: bx + 78, y: yN }]);
 
     const laneP = 712 + rail * ROW_STEP + col * step;
     const laneN = laneP + step / 2;
@@ -312,7 +385,7 @@ export function buildStateFromCad(descriptor) {
     const gxN = gxP + gxStep / 2;
     const out = { p: { x: bx + 26 }, n: { x: bx + 78 } };
 
-    const circuit = { id: c.id, name: c.nombre || c.tipo, tipo: c.tipo, breakerId, lampIds: [], ...(tri ? { fase } : {}) };
+    const circuit = { id: c.id, name: c.nombre || c.tipo, tipo: c.tipo, breakerId, lampIds: [], ...(c.seccion ? { seccion: c.seccion } : {}), ...(tri ? { fase } : {}) };
     circuits.push(circuit);
     const pts = c.puntos;
     let height = 0;
@@ -450,6 +523,9 @@ export function buildStateFromCad(descriptor) {
     rowY += height + 40;
   });
 
+  // De cada térmica (y de cada llave) sale un solo cable a la primera caja; de ahí se empalma a la siguiente.
+  derivarEnCajas(wires, new Set(circuits.map((c) => c.id)));
+
   if (tri) {
     // Los cables de línea de cada circuito llevan el color de su fase.
     wires.forEach((w) => {
@@ -457,10 +533,11 @@ export function buildStateFromCad(descriptor) {
       if (c && w.kind === "phase") w.kind = KIND_BY_POLE[PHASE_IDS.indexOf(c.fase)];
     });
   }
-  const lastBreakerEnd = Math.max(breakerX0 + BREAKER_STEP * Math.max(perRail - 1, 0) + 104, dpsEnd);
+  const lastBreakerEnd = Math.max(breakerX0 + BREAKER_STEP * Math.max(perRail - 1, 0) + 104, dpsEnd, nbEnd);
   const panelWidth = Math.max(950, lastBreakerEnd + 60 - 24);
   const layout = {
     tri,
+    seccionLinea: descriptor.seccionLinea || "4",
     panelWidth,
     panelRows: railsTotal,
     perRail,

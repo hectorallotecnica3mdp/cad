@@ -20,8 +20,8 @@ import {
   setDevicePower,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=14";
-import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=17";
+} from "./simulator.js?v=16";
+import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=22";
 import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=4";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
@@ -127,6 +127,16 @@ const geometry = {
     terminals: { earth: { x: 40, y: 0 } },
   },
   // Barra de puesta a tierra del tablero: a ella llegan todos los PE y de ella sale el conductor a la jabalina.
+  phaseBar: {
+    width: 26,
+    height: 46,
+    terminals: { phaseIn: { x: 13, y: 34 } },
+  },
+  neutralBar: {
+    width: 26,
+    height: 46,
+    terminals: { neutralIn: { x: 13, y: 34 } },
+  },
   patBar: {
     width: 120,
     height: 46,
@@ -214,6 +224,8 @@ const typeNames = {
   dps: "Protector contra sobretensiones (DPS)",
   dps4: "Protector contra sobretensiones (DPS) tetrapolar",
   patBar: "Barra de puesta a tierra",
+  neutralBar: "Barra de neutro",
+  phaseBar: "Barra de fase",
 };
 
 let state = cadImport ? buildStateFromCad(cadImport) : createInitialState();
@@ -233,7 +245,7 @@ const probes = {
   black: { x: 1320, y: 270, contact: null },
 };
 // La pinza abraza un solo conductor, sin abrir el circuito.
-const clamp = { x: 1050, y: 110, contact: null };
+const clamp = { x: 940, y: 200, contact: null };
 let zoomScale = 1;
 let fitZoomEnabled = true;
 let hintMessage =
@@ -266,6 +278,7 @@ const elements = {
   meterReading: document.querySelector("#multimeter-reading"),
   meterHelp: document.querySelector("#multimeter-help"),
   toggleMeter: document.querySelector("#toggle-multimeter"),
+  toggleClamp: document.querySelector("#toggle-clamp"),
   powerForm: document.querySelector("#power-form"),
   powerLabel: document.querySelector("#power-label"),
   powerInput: document.querySelector("#power-input"),
@@ -316,11 +329,17 @@ export function patBarLayout(device) {
   const height = 30 + n * pitch;
   const terminals = { rod: { x: 26, y: height - 12 } };
   for (let i = 0; i < n; i += 1) terminals[`earth${i + 1}`] = { x: 0, y: 22 + i * pitch };
+  if (device.type === "neutralBar" || device.type === "phaseBar") {
+    const polo = device.type === "phaseBar" ? "phase" : "neutral";
+    const bornes = { [`${polo}In`]: { x: 13, y: height - 12 } };
+    for (let i = 0; i < n; i += 1) bornes[`${polo}${i + 1}`] = terminals[`earth${i + 1}`];
+    return { width: 26, height, pitch, n, terminals: bornes };
+  }
   return { width: 26, height, pitch, n, terminals };
 }
 
 function terminalOffsets(device) {
-  if (device.type === "patBar") return patBarLayout(device).terminals;
+  if (device.type === "patBar" || device.type === "neutralBar" || device.type === "phaseBar") return patBarLayout(device).terminals;
   const points = geometry[device.type].terminals;
   if (device.type !== "combination" || !device.flipped) return points;
   return {
@@ -388,6 +407,8 @@ function componentGroup(device, lampStates, loadStates = {}) {
     drawSocket(group, device);
   } else if (device.type === "patBar") {
     drawPatBar(group, device);
+  } else if (device.type === "neutralBar" || device.type === "phaseBar") {
+    drawNeutralBar(group, device);
   } else if (device.type === "earth") {
     drawEarth(group, device);
   } else if (loadDefaults[device.type]) {
@@ -433,6 +454,21 @@ function componentGroup(device, lampStates, loadStates = {}) {
     }
     addRect(group, 8, L.height - 16, 10, 8, "pat-screw", 4);
     addText(group, L.width + 6, L.height - 8, "↓ jabalina", "pat-num", "start");
+  }
+
+  function drawNeutralBar(group, device) {
+    const L = patBarLayout(device);
+    const fase = device.type === "phaseBar";
+    const c = fase ? "f" : "n";
+    addRect(group, -10, -26, L.width + 36, L.height + 38, `${c}-halo`, 8);
+    addText(group, 13, -12, fase ? "FASE" : "NEUTRO", `${c}-label`);
+    addRect(group, 0, 0, L.width, L.height, `${c}-bar`, 4);
+    for (let i = 0; i < L.n; i += 1) {
+      const y = 22 + i * L.pitch;
+      addRect(group, 8, y - 4, 10, 8, "pat-screw", 4);
+      addText(group, L.width + 6, y + 3, String(i + 1), `${c}-num`, "start");
+    }
+    addRect(group, 8, L.height - 16, 10, 8, "pat-screw", 4);
   }
 
   function drawAppliance(group, device, isOn) {
@@ -892,7 +928,7 @@ function drawTerminals(group, device) {
       "data-terminal-ref": reference,
       role: "button",
       tabindex: 0,
-      "aria-label": `Terminal ${shortTerminalNames[terminalName]} de ${device.name}`,
+      "aria-label": `Terminal ${(shortTerminalNames[terminalName] || "N")} de ${device.name}`,
     });
     group.append(circle);
     const label = terminalLabelPosition(point, terminalName, device);
@@ -905,7 +941,7 @@ function drawTerminals(group, device) {
           class: "terminal-label",
           "text-anchor": label.anchor,
         },
-        shortTerminalNames[terminalName],
+        (shortTerminalNames[terminalName] || "N"),
       ),
     );
   }
@@ -961,7 +997,10 @@ function pathForWire(wire) {
       const next = points[index + 1];
       const beforeLength = Math.hypot(corner.x - previous.x, corner.y - previous.y);
       const afterLength = Math.hypot(next.x - corner.x, next.y - corner.y);
-      const radius = Math.min(34, beforeLength * 0.42, afterLength * 0.42);
+      let radius = Math.min(34, beforeLength * 0.42, afterLength * 0.42);
+      // Junto al borne el cable tiene que llegar derecho: la curva termina antes de la puntera.
+      if (index === 1) radius = Math.min(radius, Math.max(4, beforeLength - 32));
+      if (index === points.length - 2) radius = Math.min(radius, Math.max(4, afterLength - 32));
       if (radius === 0) {
         path += ` L${corner.x},${corner.y}`;
         continue;
@@ -1141,8 +1180,62 @@ function renderTerminalLayer() {
       "data-device-terminals": device.id,
       transform: `translate(${device.x} ${device.y})`,
     });
+    drawFerrules(group, device);
     drawTerminals(group, device);
     elements.terminalLayer.append(group);
+  }
+}
+
+function seccionDeCable(wire) {
+  const propia = state.circuits?.find(({ id }) => id === wire.circuitId)?.seccion;
+  const s = propia || state.layout?.seccionLinea || "4";
+  // La tierra nunca es menor de 2,5 mm².
+  return wire.kind === "earth" && parseFloat(String(s).replace(",", ".")) < 2.5 ? "2,5" : s;
+}
+
+// Punteras (TIFF) en la punta de cada cable que entra a un borne; donde llegan dos juntos, una puntera doble.
+function drawFerrules(group, device) {
+  const porBorne = new Map();
+  for (const wire of state.wires) {
+    for (const [ref, vecino, otro] of [
+      [wire.from, wire.via[0], wire.to],
+      [wire.to, wire.via[wire.via.length - 1], wire.from],
+    ]) {
+      const { deviceId, terminalName } = terminalFromReference(ref);
+      if (deviceId !== device.id) continue;
+      let hacia = vecino;
+      if (!hacia) {
+        const o = terminalFromReference(otro);
+        const d = state.devices.find(({ id }) => id === o.deviceId);
+        if (!d) continue;
+        hacia = terminalPoint(d, o.terminalName);
+      }
+      if (!porBorne.has(terminalName)) porBorne.set(terminalName, []);
+      porBorne.get(terminalName).push({ hacia, kind: wire.kind, seccion: seccionDeCable(wire) });
+    }
+  }
+  for (const [nombre, cables] of porBorne) {
+    const punto = terminalPoint(device, nombre);
+    const x = punto.x - device.x, y = punto.y - device.y;
+    const direcciones = new Map();
+    for (const c of cables) {
+      // El primer tramo es recto: se redondea al eje más cercano.
+      const dx = c.hacia.x - punto.x, dy = c.hacia.y - punto.y;
+      const angulo = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 180) : (dy > 0 ? 90 : 270);
+      direcciones.set(angulo, c.seccion);
+    }
+    const doble = cables.length > 1;
+    for (const [angulo, seccion] of direcciones) {
+      // Tubito metálico metido en el borne y capuchón plástico del color de la sección.
+      const p = svgElement("g", { class: `ferrule${doble ? " is-twin" : ""}`, transform: `translate(${x} ${y}) rotate(${angulo})` });
+      const m = doble ? 7 : 4.8;
+      addRect(p, 3, -2.4, 11, 4.8, "ferrule-tube", 0.8);
+      p.append(svgElement("path", {
+        d: `M13,-3.2 L17,${-m} L26,${-m} L26,${m} L17,${m} L13,3.2 Z`,
+        class: `ferrule-collar ferrule-s${String(seccion).replace(",", "")}`,
+      }));
+      group.append(p);
+    }
   }
 }
 
@@ -1244,7 +1337,7 @@ function contactDescription(contact) {
   if (contact.kind === "wire") return `el cable ${contact.id}`;
   const { deviceId, terminalName } = terminalFromReference(contact.ref);
   const device = state.devices.find(({ id }) => id === deviceId);
-  return `el borne ${shortTerminalNames[terminalName]} de ${device.name}`;
+  return `el borne ${(shortTerminalNames[terminalName] || "N")} de ${device.name}`;
 }
 
 function contactAtPoint(point, { onlyWires = false } = {}) {
@@ -1298,7 +1391,7 @@ function meterResult() {
     const endpoint = (ref) => {
       const { deviceId, terminalName } = terminalFromReference(ref);
       const device = state.devices.find(({ id }) => id === deviceId);
-      return `${device.name} (${shortTerminalNames[terminalName]})`;
+      return `${device.name} (${(shortTerminalNames[terminalName] || "N")})`;
     };
     return result.error
       ? { display: "NO DISPONIBLE", help: result.error }
@@ -1333,10 +1426,13 @@ function renderMultimeter() {
   elements.floatingReading.textContent = result.display;
   elements.floatingHelp.textContent = result.help;
   elements.floatingMeter.hidden = !meterVisible;
-  elements.meterHelp.textContent = result.help;
-  elements.toggleMeter.textContent = meterVisible ? "Ocultar multímetro" : "Mostrar multímetro";
+  elements.meterHelp.textContent = meterMode === "clamp" && meterVisible ? "La lectura de la pinza sale en este visor." : result.help;
   elements.floatingTitle.textContent = meterMode === "clamp" ? "LECTURA PINZA" : "LECTURA MULTÍMETRO";
-  elements.toggleMeter.textContent = `${meterVisible ? "Ocultar" : "Mostrar"} ${meterMode === "clamp" ? "pinza" : "multímetro"}`;
+  // La pinza y el multímetro son dos instrumentos: cada uno tiene su botón y se usa uno a la vez.
+  const conPinza = meterMode === "clamp" && meterVisible;
+  elements.toggleMeter.textContent = meterVisible && meterMode !== "clamp" ? "Ocultar multímetro" : "Usar multímetro";
+  elements.toggleClamp.textContent = conPinza ? "Quitar pinza" : "Usar pinza";
+  elements.toggleClamp.setAttribute("aria-pressed", String(conPinza));
   elements.multimeterLayer.replaceChildren();
   if (!meterVisible) return;
   const layer = elements.multimeterLayer;
@@ -1554,7 +1650,7 @@ function handleTerminalSelection(reference) {
     const { deviceId, terminalName } = terminalFromReference(reference);
     const device = state.devices.find(({ id }) => id === deviceId);
     setHint(
-      `Terminal ${shortTerminalNames[terminalName]} de ${device.name} seleccionado. Marcá puntos en el esquema y elegí el borne de destino.`,
+      `Terminal ${(shortTerminalNames[terminalName] || "N")} de ${device.name} seleccionado. Marcá puntos en el esquema y elegí el borne de destino.`,
     );
     render();
     elements.svg.focus({ preventScroll: true });
@@ -2004,7 +2100,7 @@ new ResizeObserver(() => {
   if (!lib) return;
   const sec = (id) => document.querySelector(`[aria-labelledby="${id}"]`);
   const grupos = [
-    ["instr", "Instrumentos", [sec("multimeter-title"), document.querySelector("#power-form")]],
+    ["instr", "Instrumentos", [sec("multimeter-title"), sec("clamp-title"), document.querySelector("#power-form")]],
     ["ayuda", "Ayuda", [document.querySelector(".wire-help")]],
   ];
   const tabs = document.createElement("div");
@@ -2131,11 +2227,28 @@ function selectCurrentWire(wireId) {
 elements.meterMode.addEventListener("change", () => {
   meterMode = elements.meterMode.value;
   meterWireId = null;
+  meterVisible = true;
   if (meterMode === "current" && selectedWireId) selectCurrentWire(selectedWireId);
   renderMultimeter();
 });
 elements.toggleMeter.addEventListener("click", () => {
-  meterVisible = !meterVisible;
+  if (meterMode === "clamp") {
+    meterMode = elements.meterMode.value;
+    meterVisible = true;
+    if (meterMode === "current" && selectedWireId) selectCurrentWire(selectedWireId);
+  } else {
+    meterVisible = !meterVisible;
+  }
+  renderMultimeter();
+});
+elements.toggleClamp.addEventListener("click", () => {
+  if (meterMode === "clamp" && meterVisible) {
+    meterMode = elements.meterMode.value;
+  } else {
+    meterMode = "clamp";
+    meterVisible = true;
+  }
+  meterWireId = null;
   renderMultimeter();
 });
 elements.dismissFault.addEventListener("click", () => {

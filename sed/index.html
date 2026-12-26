@@ -8,8 +8,8 @@
       content="Simulador educativo de circuitos eléctricos domiciliarios sobre una grilla interactiva."
     />
     <title>Casa en práctica | Banco de circuitos</title>
-    <link rel="stylesheet" href="./styles.css?v=18" />
-    <script type="module" src="./src/main.js?v=40"></script>
+    <link rel="stylesheet" href="./styles.css?v=21" />
+    <script type="module" src="./src/main.js?v=46"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -121,12 +121,16 @@
                 <option value="voltage">Tensión alterna (V)</option>
                 <option value="continuity">Continuidad</option>
                 <option value="current">Corriente en serie (A)</option>
-                <option value="clamp">Pinza amperométrica (A)</option>
               </select>
               <output id="multimeter-reading" aria-live="polite">—</output>
               <p id="multimeter-help">Arrastrá las puntas roja y negra hasta bornes o cables.</p>
               <p>Modelo ideal de 220 V. Corriente: inserción virtual en serie; nunca conectes un amperímetro real en paralelo. Continuidad: solo con alimentación desconectada.</p>
               <button id="toggle-multimeter" type="button">Ocultar multímetro</button>
+            </section>
+            <section class="instrument-panel" aria-labelledby="clamp-title">
+              <h3 id="clamp-title">Pinza amperométrica</h3>
+              <p>Arrastrá el aro hasta un cable, o tocá el cable: mide la corriente sin cortar el circuito. La lectura sale en el visor.</p>
+              <button id="toggle-clamp" type="button" aria-pressed="false">Usar pinza</button>
             </section>
             <form id="power-form" class="instrument-panel">
               <h3>Potencia de la carga</h3>

@@ -22,6 +22,8 @@ const terminalNames = {
   socket: ["phase", "neutral", "earth"],
   earth: ["earth"],
   patBar: ["rod", "earth1"],
+  neutralBar: ["neutralIn", "neutral1"],
+  phaseBar: ["phaseIn", "phase1"],
 };
 
 export const plugTypes = ["stove", "airConditioner", "heater"];
@@ -382,22 +384,27 @@ function splitTerminalRef(terminalRef) {
 }
 
 /** La barra de PAT tiene un borne por cada tierra que llega (earth1…earthN) y uno («rod») hacia la jabalina. */
+const BAR_TYPES = new Set(["patBar", "neutralBar", "phaseBar"]);
+
 export function patBarTerminals(device) {
   const n = Math.max(1, Math.floor(device?.terminalCount || 1));
+  // La barra de neutro es igual a la de PAT: una entrada (del diferencial) y un borne por circuito.
+  if (device?.type === "phaseBar") return ["phaseIn", ...Array.from({ length: n }, (_, i) => `phase${i + 1}`)];
+  if (device?.type === "neutralBar") return ["neutralIn", ...Array.from({ length: n }, (_, i) => `neutral${i + 1}`)];
   return ["rod", ...Array.from({ length: n }, (_, i) => `earth${i + 1}`)];
 }
 
 export function validateTerminal(state, terminalRef) {
   const { deviceId, terminalName } = splitTerminalRef(terminalRef);
   const device = getDevice(state, deviceId);
-  const names = device.type === "patBar" ? patBarTerminals(device) : terminalNames[device.type];
+  const names = BAR_TYPES.has(device.type) ? patBarTerminals(device) : terminalNames[device.type];
   if (!names.includes(terminalName)) {
     throw new RangeError(`Terminal desconocido: ${terminalRef}`);
   }
 }
 
 export function internalConnections(device) {
-  if (device.type === "patBar") {
+  if (BAR_TYPES.has(device.type)) {
     // La barra es un solo conductor: todos sus bornes están unidos entre sí.
     const t = patBarTerminals(device);
     return t.slice(1).map((name, i) => [t[i], name]);
@@ -912,7 +919,7 @@ export function resetProtections(state) {
 }
 
 export function getTerminalNames(type, device = null) {
-  const names = type === "patBar" && device ? patBarTerminals(device) : terminalNames[type];
+  const names = BAR_TYPES.has(type) && device ? patBarTerminals(device) : terminalNames[type];
   if (!names) {
     throw new RangeError(`Componente desconocido: ${type}`);
   }

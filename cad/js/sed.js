@@ -1,4 +1,6 @@
 // Puente CAD -> SED (simulador de tablero). Lógica pura.
+import { cableadoCircuito, cableadoAlimentacion } from './plano.js';
+import { leerCables } from './materiales.js';
 import { cuadroDeCargas } from './loads.js';
 import { analizarIluminacion, ambienteDe } from './plano.js';
 import { nombreAmbiente } from './rules.js';
@@ -33,8 +35,9 @@ export function descriptorSED(p, derivados = []) {
     }
     if (!puntos.length) continue;
     const fila = filas.find((f) => f.id === c.id);
+    const seccion = leerCables(cableadoCircuito(c).cables)?.seccion; // para el color de la puntera
     circuitos.push({
-      id: c.id, nombre: c.nombre, tipo: c.tipo, proteccion: fila?.proteccion || 10,
+      id: c.id, nombre: c.nombre, tipo: c.tipo, proteccion: fila?.proteccion || 10, ...(seccion ? { seccion } : {}),
       ...(cuadro.trifasico && fila?.fase ? { fase: fila.fase } : {}), puntos,
     });
   }
@@ -52,7 +55,9 @@ export function descriptorSED(p, derivados = []) {
     q.num = String(cuenta.get(q.ambiente));
   }
   // v2: agrega el tipo de instalación y los calibres del general y el diferencial (SED arma el tablero tetrapolar).
+  const seccionLinea = leerCables(cableadoAlimentacion(p).cables)?.seccion;
   return {
+    ...(seccionLinea ? { seccionLinea } : {}),
     v: 2, nombre: p.nombre || 'Proyecto', sistema: cuadro.trifasico ? 'tri' : 'mono',
     general: cuadro.general, diferencial: cuadro.diferencial, circuitos,
     ...(cuadro.difPrin ? { difPrincipal: cuadro.difPrin } : {}),
