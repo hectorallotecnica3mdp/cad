@@ -347,3 +347,22 @@ body.embebido #fila > .qsep:nth-of-type(1), body.embebido #fila > .qsep:nth-of-t
 /* sin esto el contenedor tiene desplazamiento propio y el buscador no queda fijo */
 #materialesHtml:has(> #presBarra) { overflow: visible; }
 #presBarra .btn { padding: 6px 10px; }
+
+/* Cuadro de cargas: ventana ancha y tabla compacta para que entren todas las columnas. */
+dialog#dlgCuadro { width: min(1180px, 98vw); max-width: 98vw; max-height: 96dvh; }
+#dlgCuadro .dlg { gap: 6px; }
+#dlgCuadro table.cc { font-size: 12.5px; }
+#dlgCuadro table.cc th, #dlgCuadro table.cc td { padding: 3px 6px; }
+#dlgCuadro table.cc small { display: inline; margin-left: 4px; }
+#dlgCuadro .params select { padding: 5px 8px; }
+#dlgCuadro .dlg > h2 { padding: 8px 14px; }
+#dlgCuadro .dlg > form:last-child, #dlgCuadro .dlg > .fila:last-child { padding: 6px 14px; }
+@media screen and (max-width: 700px) {
+  #dlgCuadro .dlg > * { margin-left: 6px; margin-right: 6px; }
+  #dlgCuadro table.cc { font-size: 12px; }
+  #dlgCuadro table.cc th, #dlgCuadro table.cc td { padding: 3px 4px; }
+}
+#dlgCuadro table.cc td br { display: none; }
+#dlgCuadro table.cc select { min-height: 24px; height: 24px; }
+#dlgCuadro .dlg label select { min-height: 32px; padding: 3px 8px; }
+#dlgCuadro .dlg p { margin-top: 0; margin-bottom: 0; }
