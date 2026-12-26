@@ -100,6 +100,9 @@ export function buscarChoques(tendidos, verticales, diametro) {
 }
 
 /** Arma las mallas del modelo. opciones: { altura, muros, muebles, electrico, canos, derivados } */
+const SEMI_TOMA = 7.5; // medio ancho de la caja de tomas y artefactos
+const entraDeCostado = (q) => !TECHO.has(q.tipo) && !ES_LLAVE.has(q.tipo) && q.tipo !== 'aplique';
+
 export function construirModelo3D(p, opciones = {}) {
   const H = Number(opciones.altura) > 100 ? Number(opciones.altura) : ALTURA_MURO;
   const mallas = [];
@@ -176,7 +179,7 @@ export function construirModelo3D(p, opciones = {}) {
       const z = ALTO_PUNTO[q.tipo] || 110;
       // Llaves de luz (1 punto, combinación...): caja vertical de 5 cm de base por 10 de alto.
       // Aplique de pared: caja de 5 × 5 cm.
-      const sem = ES_LLAVE.has(q.tipo) || q.tipo === 'aplique' ? 2.5 : 7.5, sal = ES_LLAVE.has(q.tipo) ? 5 : q.tipo === 'aplique' ? 2.5 : 3.5;
+      const sem = ES_LLAVE.has(q.tipo) || q.tipo === 'aplique' ? 2.5 : SEMI_TOMA, sal = ES_LLAVE.has(q.tipo) ? 5 : q.tipo === 'aplique' ? 2.5 : 3.5;
       if (mejor && mejor.d < 40) {
         const { m, t, lado } = mejor, { u, n } = dirMuro(m), cara = (m.esp || ESPESOR) / 2, fondo = 4;
         const pt = (s, o) => mundo(m.x1 + u.x * s + n.x * lado * o, m.y1 + u.y * s + n.y * lado * o);
@@ -309,7 +312,7 @@ export function construirModelo3D(p, opciones = {}) {
       // por su conector (en la tapa no se superponen). El último vértice del caño se lleva a ese punto: llega derecho, sin quiebres.
       const destinoDe = (q, slot, info, enMuro, desp = 0) => {
         if (TECHO.has(q.tipo)) { const a = anguloConector(slot); return { x: q.x + 4.2 * Math.cos(a), y: q.y + 4.2 * Math.sin(a) }; }
-        if (enMuro && q.tipo === 'aplique') return enCara(info, W, desp);
+        if (enMuro && (q.tipo === 'aplique' || entraDeCostado(q))) return enCara(info, W, desp);
         if (enMuro) return enCara(info, W, (slot - 2) * (ES_LLAVE.has(q.tipo) ? 0.65 : 3));
         return { x: q.x + (slot - 2) * 2.8, y: q.y };
       };
@@ -362,10 +365,62 @@ export function construirModelo3D(p, opciones = {}) {
         }
         mover();
       }
+      // Sin escalón: el recorrido entre cajas va derecho, a la altura de las cajas. Sigue por arriba solo si a esa altura se
+      // pisaría con otro caño o atravesaría una caja.
+      const hechos = [];
+      for (const tr of techo ? [] : tramos) {
+        if (tr.length < 2) continue;
+        const puntas = [tr[0].punto, tr[tr.length - 1].punto];
+        const alturas = [...new Set(puntas.map((id) => puntoPorId.get(id)).filter((q) => q && entraDeCostado(q)).map(zPunto))];
+        if (alturas.length !== 1) continue;
+        const z = alturas[0];
+        const otroCano = hechos.some((o) => o.directo === z && pisan(o, tr, 0.5))
+          || tendidos.some((t) => Math.abs(t.z - z) < 2 * W && pisan([t.a, t.b], tr, 0.5));
+        const otraCaja = (p.puntos || []).some((q) => {
+          if (puntas.includes(q.id) || !TIPOS_PUNTO[q.tipo] || TECHO.has(q.tipo) || Math.abs(zPunto(q) - z) >= 6) return false;
+          const info = muroCercano(q);
+          if (!info || info.d >= 40) return false;
+          const c0 = enCara(info, W);
+          return tr.some((b, i) => {
+            if (!i) return false;
+            const a = tr[i - 1], dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((c0.x - a.x) * dx + (c0.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+            return Math.hypot(c0.x - a.x - dx * t, c0.y - a.y - dy * t) < SEMI_TOMA;
+          });
+        });
+        if (!otroCano && !otraCaja) { tr.directo = z; hechos.push(tr); }
+      }
+      // Tomas y artefactos de pared: el caño sale por el costado de la caja que mira hacia donde sigue. Si dos salen del mismo
+      // costado, el segundo baja más lejos y entra más abajo (o más arriba, si la caja está por encima del recorrido): no se cruzan.
+      for (const q of p.puntos || []) {
+        if (q.circuito !== c.id || !TIPOS_PUNTO[q.tipo] || !entraDeCostado(q)) continue;
+        const info = muroCercano(q);
+        if (!info || info.d >= 40) continue;
+        const { u } = dirMuro(info.m);
+        const ar = [];
+        for (const tr of tramos) {
+          if (tr.length < 2) continue;
+          for (const [w, v] of [[tr[0], tr[1]], [tr[tr.length - 1], tr[tr.length - 2]]]) {
+            if (w.punto === q.id) ar.push({ w, directo: tr.directo != null, nivel: tr.nivel || 0, lado: (v.x - q.x) * u.x + (v.y - q.y) * u.y < 0 ? -1 : 1 });
+          }
+        }
+        const desdeArriba = zRun > zPunto(q) ? 1 : -1;
+        for (const lado of [-1, 1]) {
+          const grupo = ar.filter((x) => x.lado === lado).sort((a, b) => b.directo - a.directo || (b.nivel - a.nivel) * desdeArriba);
+          grupo.forEach((x, i) => {
+            // El que va derecho termina contra el costado de la caja, sin pieza aparte.
+            x.w.desp = lado * (grupo[0].directo && !i ? SEMI_TOMA + W : SEMI_TOMA + 4 + 4 * i);
+            // El que va derecho entra al centro; los que bajan por el mismo costado entran del lado de donde vienen.
+            if (grupo[0].directo) x.w.dz = i ? desdeArriba * 2 * W : 0;
+            else x.w.dz = grupo.length > 1 ? desdeArriba * (1.8 - (3.6 * i) / (grupo.length - 1)) : 0;
+          });
+        }
+      }
+      mover();
+      vertices = tramos.flat();
       if (techo) { for (let i = 0; i < tramos.length; i++) tramos[i] = separar(tramos[i]); vertices = tramos.flat(); }
       tramos.forEach((tr, i) => { for (const w of tr) w.pid = `${c.id}:${i}`; });
       const deTramo = (pid) => { actual = { pid, nombre: c.nombre }; };
-      const alto = (tr) => zRun + 3.5 * (tr.nivel || 0);
+      const alto = (tr) => tr.directo ?? zRun + 3.5 * (tr.nivel || 0);
       for (const tr of tramos) {
         for (const w of tr) w.z = alto(tr);
         deTramo(tr[0].pid);
@@ -381,20 +436,24 @@ export function construirModelo3D(p, opciones = {}) {
         const enMuro = info && info.d < 40;
         const conectores = llegadas.length ? llegadas : [null];
         for (const w of conectores) {
-          const desp = (w && w.desp) || 0;
-          const destino = destinoDe(q, w ? w.slot : 2, info, enMuro, desp);
+          let desp = (w && w.desp) || 0;
           let origen = w;
           if (!origen) { for (const v of vertices) { const d = Math.hypot(v.x - q.x, v.y - q.y); if (!origen || d < origen.d) origen = { d, ...v }; } if (!origen || origen.d > 90) continue; }
           const zO = origen.z || zRun;
+          const costado = enMuro && entraDeCostado(q);
+          if (costado && !desp) { const { u } = dirMuro(info.m); desp = ((origen.x - q.x) * u.x + (origen.y - q.y) * u.y < 0 ? -1 : 1) * (SEMI_TOMA + 4); }
+          const destino = destinoDe(q, w ? w.slot : 2, info, enMuro, desp);
           deTramo(origen.pid);
           tubo(malla, origen, destino, zO);
-          if (q.tipo === 'aplique' && enMuro && desp) {
-            // Por el costado: baja hasta el centro de la caja y entra con un tramo horizontal.
-            baja(malla, destino, zO, zPunto(q));
-            tubo(malla, destino, enCara(info, W, Math.sign(desp) * (2.5 + W)), zPunto(q));
+          if (costado || (q.tipo === 'aplique' && enMuro && desp)) {
+            // Por el costado: baja (o sube) hasta la altura de la caja y entra con un tramo horizontal.
+            const ze = zPunto(q) + ((costado && w && w.dz) || 0);
+            baja(malla, destino, zO, ze);
+            const borde = (costado ? SEMI_TOMA : 2.5) + W;
+            if (Math.abs(desp) - borde > 0.05) tubo(malla, destino, enCara(info, W, Math.sign(desp) * borde), ze);
             continue;
           }
-          // En pared el caño termina apoyado en la tapa de la caja (llaves: 5 cm de semialto menos; tomas: 3,5).
+          // En pared el caño termina apoyado en la tapa de la caja (llaves: 5 cm de semialto; apliques: 2,5).
           baja(malla, destino, zO, enMuro ? zPunto(q) + (ES_LLAVE.has(q.tipo) ? 5 : q.tipo === 'aplique' ? 2.5 : 3.5) : zPunto(q));
         }
       }

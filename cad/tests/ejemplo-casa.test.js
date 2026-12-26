@@ -216,3 +216,17 @@ test('materiales: suma subidas y bajadas según la altura de cada boca y del tab
   assert.ok(Math.abs(con.verticales - (puntas * 10 + 90) / 100) < 1e-9);
   assert.ok(Math.abs(con.porCircuito[0].metros - sin.porCircuito[0].metros - con.verticales) < 1e-9);
 });
+
+test('3D: en las tomas el caño entra por los costados de la caja, no por arriba', () => {
+  const p = {
+    muros: [{ id: 'm', x1: 0, y1: 0, x2: 600, y2: 0, esp: 15 }], aberturas: [], muebles: [], tablero: { x: 560, y: 15 }, seccionales: [], canerias: [],
+    circuitos: [{ id: 't', tipo: 'TUG', nombre: 'TUG 1' }],
+    puntos: [100, 250, 400].map((x, i) => ({ id: `p${i}`, tipo: 'toma1', x, y: 14, circuito: 't' })),
+  };
+  const v = construirModelo3D(p, { derivados: [], muros: false }).mallas.find((m) => m.nombre.startsWith('CANOS')).v;
+  const xz = [];
+  for (let i = 0; i < v.length; i += 3) xz.push([v[i], v[i + 2]]);
+  for (const x of [100, 250, 400]) assert.ok(!xz.some(([px, pz]) => Math.abs(px - x) < 7 && pz > 31.5), `hay caño arriba de la caja en x=${x}`);
+  // la caja del medio recibe un caño de cada lado, a la altura de la caja (30 cm)
+  for (const lado of [-1, 1]) assert.ok(xz.some(([px, pz]) => Math.abs(px - (250 + lado * 7.5)) < 0.1 && Math.abs(pz - 30) < 1.3), `falta la entrada del lado ${lado}`);
+});
