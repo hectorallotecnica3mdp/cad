@@ -118,3 +118,10 @@ test("ACU y OCE: las cargas de conexión fija se cablean directo (sin toma) y su
   assert.equal(estado.devices.find((d) => d.id === "patbar").terminalCount, 3);
   assert.equal(estado.wires.filter((w) => w.kind === "earth" && /^patbar:earth\d+$/.test(w.to)).length, 3);
 });
+
+test("las dos térmicas de cabecera llevan el calibre del plano", () => {
+  for (const sistema of ["mono", "tri"]) {
+    const state = buildStateFromCad({ v: 2, sistema, general: 32, diferencial: 40, circuitos: [] });
+    for (const id of ["main", "principal"]) assert.equal(state.devices.find((d) => d.id === id).amps, 32, `${sistema} ${id}`);
+  }
+});

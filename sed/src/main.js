@@ -615,7 +615,7 @@ function drawProtection4(group, device, isDifferential) {
   if (!isDifferential) {
     drawMCB(group, {
       width, height, closed, xs: [26, 78, 130, 182], ys: [23, 231], ariaPoles: "tetrapolar",
-      top: ["1", "3", "5", "N"], bottom: ["2", "4", "6", "N"], rated: ratedFromName(device.name),
+      top: ["1", "3", "5", "N"], bottom: ["2", "4", "6", "N"], rated: amperes(device),
     });
     addRect(group, width / 2 - 30, height + 1, 60, 14, `protection-state-bg${closed ? " is-closed" : ""}`, 7);
     addText(group, width / 2, height + 11, closed ? "CERRADO" : "ABIERTO", `protection-state${closed ? " is-closed" : ""}`);
@@ -683,16 +683,22 @@ function drawPanel(parent) {
   parent.append(group);
 }
 
+// Calibre que se lee en la térmica: el del nombre, el del plano o el del tablero de práctica.
+const AMPERES_PRACTICA = { main: 25, principal: 25, "breaker-iluminacion": 10 };
+function amperes(device) {
+  return ratedFromName(device.name) || String(device.amps || AMPERES_PRACTICA[device.id] || "");
+}
+
 function drawBreaker(group, device) {
   const { width, height } = geometry.breaker;
   addText(group, width / 2, -9, device.name, "device-label");
-  drawProtection(group, width, height, device.closed, false, ratedFromName(device.name));
+  drawProtection(group, width, height, device.closed, false, amperes(device));
 }
 
 function drawDifferential(group, device) {
   const { width, height } = geometry.differential;
   addText(group, width / 2, -9, device.name, "device-label");
-  group.__nombre = device.name;
+  group.__nombre = device.amps ? `${device.amps} A ${device.name}` : device.name;
   drawProtection(group, width, height, device.closed, true);
 }
 

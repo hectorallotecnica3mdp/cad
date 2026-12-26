@@ -1,6 +1,6 @@
 // Service Worker del sitio (generado por scripts/precache.mjs: no editar a mano).
 // "Primero la red, y si no hay conexión, el caché": siempre se ve la última versión publicada y, sin internet, el sitio sigue funcionando.
-const CACHE = 'cad-sed-73';
+const CACHE = 'cad-sed-94';
 const PRECACHE = [
   "./",
   "./cad/css/style.css",
@@ -10,7 +10,9 @@ const PRECACHE = [
   "./cad/index.html",
   "./cad/js/app.js",
   "./cad/js/archivo.js",
+  "./cad/js/caida.js",
   "./cad/js/cinta.js",
+  "./cad/js/documento.js",
   "./cad/js/dxf.js",
   "./cad/js/edt-ui.js",
   "./cad/js/edt.js",
@@ -18,6 +20,7 @@ const PRECACHE = [
   "./cad/js/geometry.js",
   "./cad/js/iluminacion.js",
   "./cad/js/loads.js",
+  "./cad/js/manodeobra.js",
   "./cad/js/materiales.js",
   "./cad/js/model.js",
   "./cad/js/modelo3d.js",

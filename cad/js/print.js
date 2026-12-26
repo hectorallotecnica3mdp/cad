@@ -1,3 +1,4 @@
+import { MAX_PCT, MAX_SECCIONAL_PCT, RHO_CU } from './caida.js';
 // Exportación a PDF a escala: genera páginas A4 (SVG en mm) para imprimir / "Guardar como PDF".
 import { arcoSVG, canos, canosConectores, dirMuro, tramosMuro, primitivasAbertura, simbolo, cotaMuro, geometriaCota, puntoEnMuro, ESPESOR, numerosDePuntos, posicionNumero, posicionNumeroLlave } from './plano.js';
 import { primitivasMuebleMundo } from './muebles.js';
@@ -190,7 +191,13 @@ export function generarSVGPagina(p, derivados, escala, ahora = new Date()) {
 }
 
 /** Segunda página: cuadro de cargas. Con ed = true las térmicas, secciones y fases son editables. */
-export function htmlCuadroCargas(cuadro, ed = false) {
+export function htmlCuadroCargas(cuadro, ed = false, caidas = null) {
+  const celdaCaida = (f) => {
+    const c = caidas.circuitos[f.id];
+    if (!c) return '<td>—</td>';
+    const mal = c.total > MAX_PCT;
+    return `<td class="${mal ? 'mal' : ''}">${mal ? '⚠ ' : ''}${c.total.toFixed(2).replace('.', ',')} %<br><small>${c.metros.toFixed(1).replace('.', ',')} m${c.sinRecorrido ? ' · incompleto' : ''}</small></td>`;
+  };
   const r = (v, d = 1) => v.toFixed(d).replace('.', ',');
   const tri = cuadro.trifasico;
   const opt = (v, sel, txt) => `<option value="${v}"${String(v) === String(sel) ? ' selected' : ''}>${txt}</option>`;
@@ -204,7 +211,7 @@ export function htmlCuadroCargas(cuadro, ed = false) {
     ? `<select data-k="fase" data-id="${f.id}">${opt('', f.faseManual ? f.fase : '', `Auto (${f.fase})`)}${['R', 'S', 'T'].map((x) => opt(x, f.faseManual ? f.fase : '', x)).join('')}</select>`
     : `${f.fase}${f.faseManual ? '*' : ''}`;
   const filas = cuadro.filas.map((f) =>
-    `<tr><td>${esc(f.nombre)}</td><td>${f.tipo}</td><td>${f.bocas}</td><td>${Math.round(f.va)}</td><td>${r(f.corriente)}</td>${tri ? `<td>${celdaFase(f)}</td>` : ''}<td>${celdaProt(f)}</td><td>${celdaSec(f)}</td><td>${Math.round(f.uso)} %</td></tr>`).join('');
+    `<tr><td>${esc(f.nombre)}</td><td>${f.tipo}</td><td>${f.bocas}</td><td>${Math.round(f.va)}</td><td>${r(f.corriente)}</td>${caidas ? celdaCaida(f) : ''}${tri ? `<td>${celdaFase(f)}</td>` : ''}<td>${celdaProt(f)}</td><td>${celdaSec(f)}</td><td>${Math.round(f.uso)} %</td></tr>`).join('');
   const selGeneral = ed
     ? `<select data-cfg="general">${opt('', cuadro.generalManual ? cuadro.general : '', `Auto (${cuadro.generalAuto} A)`)}${PROTECCIONES.map((x) => opt(x, cuadro.generalManual ? cuadro.general : '', x + ' A')).join('')}</select>`
     : `${cuadro.general} A${cuadro.generalManual ? '*' : ''}`;
@@ -217,7 +224,7 @@ export function htmlCuadroCargas(cuadro, ed = false) {
   const faseTabla = tri && cuadro.fases
     ? `<table class="cc cc-fases"><thead><tr><th>Fase</th><th>Potencia (VA)</th><th>Corriente (A)</th></tr></thead><tbody>${cuadro.fases.map((f) => `<tr><td>${f.id}</td><td>${Math.round(f.va)}</td><td>${r(f.corriente)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3">Desequilibrio entre fases: ${r(cuadro.desequilibrio, 0)} % — con carga equilibrada: ${r(cuadro.corrienteEquilibrada)} A por fase (${cuadro.config.tensionTri} V)</td></tr></tfoot></table>`
     : '';
-  return `<p class="cc-sis"><b>Instalación:</b> ${sistema}</p><table class="cc"><thead><tr><th>Circuito</th><th>Tipo</th><th>Bocas</th><th>Potencia (VA)</th><th>Corriente (A)</th>${tri ? '<th>Fase</th>' : ''}<th>Térmica</th><th>Sección</th><th>% uso</th></tr></thead><tbody>${filas}</tbody>
-  <tfoot><tr><td colspan="2">Total</td><td>${cuadro.totalBocas}</td><td>${Math.round(cuadro.totalVA)}</td><td colspan="${colsFoot}">${resumen}</td></tr>
-  <tr><td colspan="${tri ? 9 : 8}">Interruptor general ${tri ? 'tetrapolar ' : ''}${selGeneral} — Diferencial ${selDif} / 30 mA${!ed && (cuadro.generalManual || cuadro.diferencialManual) ? '' : ''}</td></tr></tfoot></table>${faseTabla}${ed ? '' : '<p class="cc-nota">* valor elegido manualmente</p>'}`;
+  return `<p class="cc-sis"><b>Instalación:</b> ${sistema}</p><table class="cc"><thead><tr><th>Circuito</th><th>Tipo</th><th>Bocas</th><th>Potencia (VA)</th><th>Corriente (A)</th>${caidas ? '<th>Caída (ΔU)</th>' : ''}${tri ? '<th>Fase</th>' : ''}<th>Térmica</th><th>Sección</th><th>% uso</th></tr></thead><tbody>${filas}</tbody>
+  <tfoot><tr><td colspan="2">Total</td><td>${cuadro.totalBocas}</td><td>${Math.round(cuadro.totalVA)}</td><td colspan="${colsFoot + (caidas ? 1 : 0)}">${resumen}</td></tr>
+  <tr><td colspan="${(tri ? 9 : 8) + (caidas ? 1 : 0)}">Interruptor general ${tri ? 'tetrapolar ' : ''}${selGeneral} — Diferencial ${selDif} / 30 mA${!ed && (cuadro.generalManual || cuadro.diferencialManual) ? '' : ''}</td></tr></tfoot></table>${faseTabla}${caidas ? `<p class="cc-nota">Caída de tensión hasta la boca más alejada, con el recorrido del plano (cobre, ${RHO_CU.toString().replace('.', ',')} Ω·mm²/m). ${caidas.seccional ? `Incluye el seccional: ${caidas.seccional.pct.toFixed(2).replace('.', ',')} % en ${caidas.seccional.metros.toFixed(1).replace('.', ',')} m${caidas.seccional.pct > MAX_SECCIONAL_PCT ? ` (⚠ se recomienda no más de ${MAX_SECCIONAL_PCT} %)` : ''}. ` : ''}Máximo ${MAX_PCT} % (AEA 90364-7-770, 770.15.6).</p>` : ''}${ed ? '' : '<p class="cc-nota">* valor elegido manualmente</p>'}`;
 }

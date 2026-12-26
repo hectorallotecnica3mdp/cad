@@ -12,7 +12,9 @@ import { revisarProyecto } from './validator.js';
 import { generarDXF } from './dxf.js';
 import { urlSED } from './sed.js';
 import { calcularMateriales, htmlMateriales, aCSV } from './materiales.js';
-import { leerListaPrecios, renglonesDelComputo, armarPresupuesto, htmlPresupuesto, csvPresupuesto, combinarListas, nuevoArticulo, csvLista, leerPrecio } from './presupuesto.js';
+import { manoDeObra, htmlManoDeObra, csvManoDeObra } from './manodeobra.js';
+import { htmlDocumento, CAMPOS_INSTALADOR, CAMPOS_CLIENTE } from './documento.js';
+import { leerListaPrecios, renglonesDelComputo, armarPresupuesto, htmlPresupuesto, csvPresupuesto, combinarListas, nuevoArticulo, csvLista, leerPrecio, urlBusquedaPrecio, pesos, cantidadPara } from './presupuesto.js';
 import { montarCinta } from './cinta.js';
 import { montarEDT } from './edt-ui.js';
 import { generarEDT } from './edt.js';
@@ -20,6 +22,7 @@ import { armarSugerencia } from './sugerencia.js';
 import { generarDAE, construirModelo3D, ALTURA_MURO } from './modelo3d.js';
 import { EXTENSIONES, normalizarExtension, nombreConExtension, extensionPreferida, recordarExtension, guardarComo, guardarEn, abrirArchivo } from './archivo.js';
 import { ESCALAS, escalaSugerida, ajusteEscala, generarSVGPagina, htmlCuadroCargas } from './print.js';
+import { caidasDeTension } from './caida.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -52,6 +55,7 @@ const S = {
 let toastT;
 function toast(msg) {
   const t = $('#toast');
+  (document.querySelector('dialog[open]') || document.body).appendChild(t); // si no, queda tapado por la ventana
   t.textContent = msg; t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
 }
@@ -980,7 +984,7 @@ function datosSugerencia() {
   const msg = $('#sugMsg').value.trim();
   if (!msg) { $('#sugEstado').textContent = 'Escribí primero tu mensaje.'; $('#sugMsg').focus(); return null; }
   return armarSugerencia({ tipo: $('#sugTipo').value, mensaje: msg, de: $('#sugDe').value, datos: $('#sugDatos').checked,
-    version: '1.4.19', pestana: 'CAD', pantalla: `${innerWidth}x${innerHeight}`, agente: navigator.userAgent });
+    version: '1.4.24', pestana: 'CAD', pantalla: `${innerWidth}x${innerHeight}`, agente: navigator.userAgent });
 }
 $('#sugGmail').addEventListener('click', () => { const s = datosSugerencia(); if (!s) return; window.open(s.gmail, '_blank', 'noopener'); $('#sugEstado').textContent = 'Se abrió Gmail con el mensaje listo: revisalo y tocá Enviar allá.'; });
 $('#sugMailto').addEventListener('click', () => { const s = datosSugerencia(); if (!s) return; window.open(s.mailto, '_blank'); $('#sugEstado').textContent = 'Se abrió tu programa de correo con el mensaje listo. Si no pasó nada, usá «Abrir en Gmail» o «Copiar mensaje» y escribí a tecnica3mdp@gmail.com.'; });
@@ -1104,20 +1108,25 @@ function guardarPres(cambio) {
 }
 let verLista = false, altaDe = null; // altaDe: null, o el artículo nuevo que se está cargando
 const hoy = () => new Date().toLocaleDateString('es-AR');
-const UNIDADES = ['unidad', 'metro', 'rollo', 'bolsa', 'kit', 'caja'];
+const UNIDADES = ['unidad', 'metro', 'rollo', 'barra', 'bolsa', 'kit', 'caja'];
 function htmlAlta() {
+  // sin renglón de origen, se ofrece elegir a cuál del plano corresponde
+  const faltan = altaDe.para ? [] : presupuestoActual().filas.filter((f) => !f.item && !f.excluido);
   return `<div class="params" id="presAlta"><p><b>Material nuevo</b>${altaDe.concepto ? ` para «${esc(altaDe.concepto)}»` : ''}</p><div class="pg">
     <label>Nombre<input type="text" id="altaNombre" value="${esc(altaDe.nombre || '')}"></label>
     <label>Código (opcional)<input type="text" id="altaCodigo" value=""></label>
     <label>Se vende por<select id="altaUnidad">${UNIDADES.map((u) => `<option${u === altaDe.unidad ? ' selected' : ''}>${u}</option>`).join('')}</select></label>
-    <label>Precio ($)<input type="text" inputmode="decimal" id="altaPrecio"></label></div>
-    ${altaDe.metros ? '<p class="ayuda">Si se compra por rollo o barra, poné el largo al final del nombre, por ejemplo «x 3 m».</p>' : ''}
-    <p><button type="button" class="btn" data-pres-guardar>Guardar material</button> <button type="button" class="btn" data-pres-cancelar>Cancelar</button></p></div>`;
+    <label>Precio ($)<input type="text" inputmode="decimal" id="altaPrecio"></label>
+    ${altaDe.metros ? '<label>Largo del rollo o barra (m)<input type="text" inputmode="decimal" id="altaLargo" placeholder="vacío si el precio es por metro"></label>' : ''}
+    ${faltan.length ? `<label>Usar en el renglón del plano<select id="altaPara"><option value="">— ninguno —</option>${faltan.map((f) => `<option value="${esc(f.clave)}">${esc(f.concepto)}</option>`).join('')}</select></label>` : ''}</div>
+    ${altaDe.metros ? '<p class="ayuda">Si el precio es de un rollo o una barra, completá cuántos metros trae.</p>' : ''}
+    <p class="ayuda" id="altaError" role="alert" style="color:#d33;font-weight:bold"></p>
+    <p><button type="button" class="btn" data-pres-guardar>Guardar material</button> <button type="button" class="btn" data-pres-web="">🔎 Buscar precio</button> <button type="button" class="btn" data-pres-cancelar>Cancelar</button></p></div>`;
 }
 function htmlLista() {
   const filas = listaPrecios.items.map((i, n) => `<tr><td>${esc(i.nombre)}${i.propio ? ' <small>(cargado en el CAD)</small>' : ''}<br><small>${esc(i.codigo)} ${esc(i.unidad)}</small></td>
     <td><input type="text" inputmode="decimal" data-precio="${n}" value="${String(i.precio).replace('.', ',')}" style="width:110px"></td>
-    <td>${i.propio ? `<button type="button" class="btn" data-pres-eliminar="${n}">✕</button>` : ''}</td></tr>`);
+    <td style="white-space:nowrap"><button type="button" class="btn" data-pres-web="${esc(i.nombre)}" title="Buscar precio en internet" aria-label="Buscar precio en internet">🔎</button>${i.propio ? ` <button type="button" class="btn" data-pres-eliminar="${n}">✕</button>` : ''}</td></tr>`);
   return `<p><input type="search" id="presBuscar" placeholder="Buscar en la lista…"> <button type="button" class="btn" data-pres-nuevo>➕ Material nuevo</button> <button type="button" class="btn" data-pres-bajar>⬇ Descargar lista</button></p>
     <div id="presLista" class="scrollx" style="max-height:280px;overflow:auto"><table class="cc"><thead><tr><th>Material</th><th>Precio ($)</th><th></th></tr></thead><tbody>${filas.join('')}</tbody></table></div>`;
 }
@@ -1147,8 +1156,20 @@ $('#materialesHtml').addEventListener('input', (e) => {
 $('#materialesHtml').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const tiene = (x) => b.hasAttribute(`data-pres-${x}`);
+  if (b.hasAttribute('data-doc-pdf')) { imprimirPresupuesto(); return; }
+  if (b.hasAttribute('data-mo-csv')) { descargar(`${nombreArchivo()}_mano_de_obra.csv`, '\ufeff' + csvManoDeObra(calcularMO()), 'text/csv;charset=utf-8'); toast('Mano de obra descargada (CSV)'); return; }
+  if (b.hasAttribute('data-mo-agregar')) {
+    const nombre = $('#moNombre').value.trim(), cantidad = Number($('#moCant').value), precio = leerPrecio($('#moPrecio').value);
+    if (!nombre || !(cantidad > 0) || !(precio >= 0)) { toast('Completá el trabajo, la cantidad y el precio'); return; }
+    guardarMO((d) => ({ extras: [...(d.extras || []), { nombre, cantidad, precio }] })); redibujarPres(); return;
+  }
+  if (b.hasAttribute('data-mo-quitar')) { const i = Number(b.dataset.moQuitar); guardarMO((d) => ({ extras: (d.extras || []).filter((_, j) => j !== i) })); redibujarPres(); return; }
   if (tiene('cargar')) $('#filePrecios').click();
-  else if (tiene('borrar')) {
+  else if (tiene('web')) {
+    const nombre = b.dataset.presWeb || ($('#altaNombre') || {}).value || '';
+    if (nombre.trim()) window.open(urlBusquedaPrecio(nombre), '_blank', 'noopener');
+    else toast('Escribí primero el nombre del material');
+  } else if (tiene('borrar')) {
     if (!window.confirm('¿Quitar la lista de precios de este equipo? Se pierden también los materiales cargados en el CAD.')) return;
     verLista = false; altaDe = null; guardarLista(null); renderMateriales();
   } else if (tiene('csv')) {
@@ -1167,15 +1188,25 @@ $('#materialesHtml').addEventListener('click', (e) => {
   } else if (tiene('cancelar')) { altaDe = null; renderMateriales(); }
   else if (tiene('guardar')) {
     let item;
+    const para = altaDe.para || ($('#altaPara') || {}).value || '';
+    const fila = para ? presupuestoActual().filas.find((f) => f.clave === para) : null;
     try {
-      item = nuevoArticulo(listaPrecios.items, { nombre: $('#altaNombre').value, codigo: $('#altaCodigo').value, unidad: $('#altaUnidad').value, precio: $('#altaPrecio').value, para: altaDe.para });
-    } catch (err) { toast(err.message); return; }
-    const para = altaDe.para;
+      let nombre = $('#altaNombre').value.trim(), unidad = $('#altaUnidad').value;
+      const largo = ($('#altaLargo') || {}).value;
+      if (largo && largo.trim()) {
+        const m = leerPrecio(largo);
+        if (!(m > 0)) throw new Error('El largo tiene que ser un número de metros.');
+        nombre = `${nombre} x ${String(m).replace('.', ',')} m`;
+        if (unidad === 'metro') unidad = 'rollo';
+      }
+      item = nuevoArticulo(listaPrecios.items, { nombre, codigo: $('#altaCodigo').value, unidad, precio: $('#altaPrecio').value, para });
+      if (fila && cantidadPara(fila, item) === null) throw new Error('Para calcular cuántos comprar falta el largo: completá «Largo del rollo o barra (m)», o elegí «metro» si el precio es por metro.');
+    } catch (err) { $('#altaError').textContent = err.message; return; }
     altaDe = null;
     guardarLista({ ...listaPrecios, fecha: hoy(), items: [...listaPrecios.items, item] });
     if (para) guardarPres((d) => ({ elegidos: { ...d.elegidos, [para]: item.id } }));
     else redibujarPres();
-    toast('Material agregado a la lista');
+    toast(para ? 'Precio cargado en el presupuesto' : 'Material agregado a la lista');
   } else if (tiene('eliminar')) cambiarItems(listaPrecios.items.filter((_, n) => n !== Number(b.dataset.presEliminar)));
   else if (tiene('agregar')) {
     const id = $('#presExtra').value, cantidad = Number($('#presCant').value);
@@ -1207,10 +1238,99 @@ function renderMateriales() {
   $('#materialesHtml').innerHTML = `<div class="params"><div class="pg">
       <label>Desperdicio (%)<input type="number" data-mat="desperdicio" min="0" max="50" step="1" value="${par.desperdicio}"></label>
       <label>Extra por tramo (cm)<input type="number" data-mat="bajada" min="0" max="500" step="10" value="${par.bajada}"></label></div>
-      <label class="chk"><input type="checkbox" data-mat="verticales" ${par.verticales ? 'checked' : ''}>Sumar subidas y bajadas (alturas de tomas, llaves, apliques y tableros)</label></div>` + htmlMateriales(m) + htmlSeccionPresupuesto(m);
+      <label class="chk"><input type="checkbox" data-mat="verticales" ${par.verticales ? 'checked' : ''}>Sumar subidas y bajadas (alturas de tomas, llaves, apliques y tableros)</label></div>` + htmlMateriales(m, true) + htmlSeccionPresupuesto(m) + htmlSeccionManoDeObra(m) + htmlSeccionDocumento();
+}
+// ---------- presupuesto para el cliente (PDF) ----------
+const CLAVE_INSTALADOR = 'cad.instalador';
+let instalador = {};
+try { instalador = JSON.parse(window.localStorage.getItem(CLAVE_INSTALADOR)) || {}; } catch { /* sin datos */ }
+const datosDoc = () => ({ validez: '15', conMat: true, conMO: true, ...((P().config || {}).documento || {}) });
+const guardarDoc = (cambio) => modelo.mutar((p) => { p.config = { ...(p.config || {}), documento: { ...((p.config || {}).documento || {}), ...cambio } }; });
+function htmlSeccionDocumento() {
+  const d = datosDoc();
+  const campo = (grupo, [k, rotulo], v) => `<label>${rotulo}${k === 'notas' ? `<textarea rows="3" data-doc-${grupo}="${k}">${esc(v || '')}</textarea>` : `<input type="text" data-doc-${grupo}="${k}" value="${esc(v || '')}">`}</label>`;
+  const chk = (k, rotulo, si) => `<label class="chk"><input type="checkbox" data-doc-chk="${k}" ${si ? 'checked' : ''}>${rotulo}</label>`;
+  return `<h3>Presupuesto para el cliente (PDF)</h3>
+    <details${instalador.nombre ? '' : ' open'}><summary>Datos del instalador (quedan guardados en este equipo)</summary><div class="pg">${CAMPOS_INSTALADOR.map((c) => campo('inst', c, instalador[c[0]])).join('')}</div></details>
+    <div class="params"><div class="pg">${CAMPOS_CLIENTE.map((c) => campo('cli', c, d[c[0]])).join('')}</div>
+    ${chk('conMO', 'Incluir mano de obra', d.conMO)}${listaPrecios ? chk('conMat', 'Incluir materiales', d.conMat) : '<p class="ayuda">Para incluir materiales, cargá tu lista de precios.</p>'}</div>
+    <p><button type="button" class="btn" data-doc-pdf>🖨 Generar PDF del presupuesto</button></p>`;
+}
+// devuelve true si el cambio era de estos datos; no redibuja para no perder el foco al escribir
+function cambioDoc(el) {
+  const { docInst, docCli, docChk } = el.dataset;
+  if (docInst !== undefined) {
+    instalador = { ...instalador, [docInst]: el.value.trim() };
+    try { window.localStorage.setItem(CLAVE_INSTALADOR, JSON.stringify(instalador)); } catch { toast('No se pudieron guardar tus datos en este equipo'); }
+  } else if (docCli !== undefined) guardarDoc({ [docCli]: el.value.trim() });
+  else if (docChk !== undefined) guardarDoc({ [docChk]: el.checked });
+  else return false;
+  return true;
+}
+function imprimirPresupuesto() {
+  const d = datosDoc();
+  const materiales = d.conMat && listaPrecios ? presupuestoActual() : null;
+  const manoObra = d.conMO ? calcularMO() : null;
+  if (!materiales && !manoObra) { toast('Marcá mano de obra o materiales'); return; }
+  $('#printArea').innerHTML = htmlDocumento({ instalador, cliente: d, proyecto: P().nombre, fecha: hoy(), materiales, fechaPrecios: listaPrecios && listaPrecios.fecha, manoObra });
+  $('#pageStyle').textContent = '@page { size: A4 portrait; margin: 14mm; }';
+  const titulo = document.title;
+  document.title = `${nombreArchivo()}_presupuesto`; // nombre sugerido del PDF
+  window.addEventListener('afterprint', () => { document.title = titulo; }, { once: true });
+  setTimeout(() => window.print(), 150);
+}
+// ---------- mano de obra ----------
+const CLAVE_MO = 'cad.manoobra';
+let preciosMO = {};
+try { preciosMO = JSON.parse(window.localStorage.getItem(CLAVE_MO)) || {}; } catch { /* precios de la lista */ }
+const datosMO = () => (P().config || {}).manoObra || {};
+const calcularMO = () => manoDeObra(P(), { trifasico: cuadroDeCargas(P()).trifasico, datos: datosMO(), precios: preciosMO });
+function guardarMO(cambio) {
+  modelo.mutar((p) => { const d = (p.config || {}).manoObra || {}; p.config = { ...(p.config || {}), manoObra: { ...d, ...cambio(d) } }; });
+}
+function htmlSeccionManoDeObra(m) {
+  const mo = calcularMO();
+  const materiales = listaPrecios ? presupuestoActual(m).total : null;
+  return `<h3>Mano de obra</h3>${htmlManoDeObra(mo, true)}
+    <p><input type="text" id="moNombre" placeholder="Otro trabajo" style="max-width:220px"> <input type="number" id="moCant" value="1" min="1" step="1" style="width:70px"> <input type="text" inputmode="decimal" id="moPrecio" placeholder="Precio" style="width:110px"> <button type="button" class="btn" data-mo-agregar>➕ Agregar</button> <button type="button" class="btn" data-mo-csv>⬇ Descargar mano de obra</button></p>
+    ${materiales === null ? '' : `<p><b>Materiales ${pesos(materiales)} + mano de obra ${pesos(mo.total)} = ${pesos(materiales + mo.total)}</b></p>`}`;
+}
+// devuelve true si el cambio era de mano de obra
+function cambioMO(el) {
+  const { moOp, moCant, moPrecio } = el.dataset;
+  if (moOp === undefined && moCant === undefined && moPrecio === undefined) return false;
+  const caja = el.closest('dialog'), y = caja.scrollTop;
+  const vacio = el.value.trim() === '';
+  if (moOp !== undefined) guardarMO(() => ({ [moOp]: el.value }));
+  else if (moCant !== undefined) {
+    guardarMO((d) => {
+      const cant = { ...(d.cant || {}) };
+      if (!vacio && Number(el.value) >= 0) cant[moCant] = Math.round(Number(el.value)); else delete cant[moCant];
+      return { cant };
+    });
+  } else {
+    const v = Number(el.value);
+    if (!vacio && v >= 0) preciosMO[moPrecio] = v; else delete preciosMO[moPrecio];
+    try { window.localStorage.setItem(CLAVE_MO, JSON.stringify(preciosMO)); } catch { toast('No se pudieron guardar los precios en este equipo'); }
+  }
+  redibujarPres(); caja.scrollTop = y;
+  return true;
 }
 function abrirMateriales() { renderMateriales(); abrir('#dlgMateriales'); }
 $('#materialesHtml').addEventListener('change', (e) => {
+  if (cambioDoc(e.target) || cambioMO(e.target)) return;
+  const acc = e.target.dataset.accMat;
+  if (acc !== undefined) {
+    const v = e.target.value.trim() === '' ? NaN : Number(e.target.value);
+    const caja = e.target.closest('dialog'), y = caja.scrollTop;
+    modelo.mutar((p) => {
+      const mat = (p.config || {}).materiales || {}, accesorios = { ...(mat.accesorios || {}) };
+      if (v >= 0) accesorios[acc] = Math.round(v); else delete accesorios[acc]; // vacío: vuelve a la estimada
+      p.config = { ...(p.config || {}), materiales: { ...mat, accesorios } };
+    });
+    redibujarPres(); caja.scrollTop = y;
+    return;
+  }
   const n = e.target.dataset.precio;
   if (n !== undefined) {
     const precio = leerPrecio(e.target.value);
@@ -1251,7 +1371,7 @@ function renderCuadro() {
     <p class="ayuda">${cu.trifasico ? 'Trifásica' : 'Monofásica'}${c.sistema === 'auto' ? ' (elegida automáticamente: ' + (cu.sugiereTri ? 'la demanda supera' : 'la demanda no supera') + ' ' + Math.round(c.limiteMonoVA) + ' VA)' : ''}. Los circuitos terminales siempre son monofásicos; en trifásica se reparten entre las fases R, S y T.</p>
     <details><summary>⚙ Parámetros de cálculo</summary><div class="pg">${CAMPOS_CFG.map((x) => num(...x)).join('')}
       <label>Simultaneidad<input type="number" data-cfg="simultaneidad" min="0.1" max="1" step="0.05" value="${c.simultaneidad != null ? c.simultaneidad : ''}" placeholder="Auto (${cu.coefAuto})"></label></div>
-      <button class="btn" data-cfgreset>Restablecer valores por defecto</button></details></div>` + htmlCuadroCargas(cu, true);
+      <button class="btn" data-cfgreset>Restablecer valores por defecto</button></details></div>` + htmlCuadroCargas(cu, true, caidasDeTension(P(), cu, modelo.derivados));
 }
 function abrirCuadro() { renderCuadro(); abrir('#dlgCuadro'); }
 $('#cuadroHtml').addEventListener('click', (e) => {
@@ -1404,11 +1524,12 @@ export function prepararImpresion(escala) {
   const pag = generarSVGPagina(P(), modelo.derivados, escala);
   const portrait = pag.orient === 'portrait';
   const w = portrait ? 210 : 297, h = portrait ? 297 : 210;
-  const cuadro = htmlCuadroCargas(cuadroDeCargas(P()));
+  const cargas = cuadroDeCargas(P());
+  const cuadro = htmlCuadroCargas(cargas, false, caidasDeTension(P(), cargas, modelo.derivados));
   $('#printArea').innerHTML =
     `<div class="pagina${portrait ? ' portrait' : ''}" style="height:${h - 1}mm;overflow:hidden">${pag.svg}</div>` +
     `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Cuadro de cargas</h2>${cuadro}<p style="font-size:9pt">Herramienta de aprendizaje: no reemplaza el proyecto de un instalador matriculado.</p></div>` +
-    `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="min-height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Lista de materiales</h2>${htmlMateriales(calcularMateriales(P(), modelo.derivados))}${listaPrecios ? `<h3>Presupuesto de materiales (precios al ${esc(listaPrecios.fecha)})</h3>${htmlPresupuesto(presupuestoActual(), listaPrecios.items, false)}` : ''}</div>` +
+    `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="min-height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Lista de materiales</h2>${htmlMateriales(calcularMateriales(P(), modelo.derivados))}</div>` +
     `<div class="pagina cargas${portrait ? ' portrait' : ''}" style="height:${h - 1}mm;width:${w}mm"><h2>${esc(P().nombre || 'Proyecto')} — Esquema de tablero (EDT)</h2><div style="height:calc(100% - 16mm)">${generarEDT(P(), { fit: true }).svg}</div></div>`;
   $('#pageStyle').textContent = `@page { size: A4 ${portrait ? 'portrait' : 'landscape'}; margin: 0; }`;
   return pag;

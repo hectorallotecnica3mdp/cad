@@ -314,3 +314,25 @@ body.vista-edt #subbarra:has([data-herr], [data-capa], [data-zoom]) { display: n
 /* Dentro del sitio con pestañas: la vista (Plano/EDT) se elige arriba y Deshacer/Rehacer están junto a las pestañas */
 body.embebido #selVista, body.embebido #btnUndo, body.embebido #btnRedo,
 body.embebido #fila > .qsep:nth-of-type(1), body.embebido #fila > .qsep:nth-of-type(2) { display: none !important; }
+
+/* presupuesto para el cliente */
+@media print { :root:has(.doc), :root:has(.doc) body { color-scheme: light; background: #fff !important; height: auto !important; } }
+.doc { color: #000; font-family: Arial, sans-serif; font-size: 10pt; background: #fff; }
+.doc header { display: flex; justify-content: space-between; gap: 10mm; border-bottom: 2px solid #222; padding-bottom: 4mm; }
+.doc .quien { font-size: 15pt; font-weight: bold; }
+.doc .der { text-align: right; }
+.doc .titulo { font-size: 18pt; font-weight: bold; letter-spacing: 1px; }
+.doc .obra { margin: 4mm 0; }
+.doc h2 { font-size: 12pt; margin: 6mm 0 2mm; }
+.doc table { width: 100%; border-collapse: collapse; }
+.doc th, .doc td { padding: 1.3mm 2mm; border-bottom: 1px solid #ccc; text-align: left; color: #000; background: none; }
+.doc th { border-bottom: 1.5px solid #222; }
+.doc .n { text-align: right; white-space: nowrap; }
+.doc thead { display: table-header-group; }
+.doc tr { break-inside: avoid; }
+.doc tr.total td { font-weight: bold; border-top: 1.5px solid #222; }
+.doc .resumen { width: 55%; margin: 6mm 0 0 auto; }
+.doc .resumen tr.total td { font-size: 13pt; }
+.doc .chica { font-size: 8.5pt; }
+.doc .notas { white-space: pre-wrap; }
+.doc .firma { width: 65mm; margin: 16mm 0 0 auto; border-top: 1px solid #000; text-align: center; padding-top: 1mm; break-inside: avoid; }

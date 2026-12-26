@@ -15,7 +15,7 @@ test('lee la designación de cables (fase + neutro + PE)', () => {
 
 test('los metros de caño salen de la geometría del plano y se redondean a barras de 3 m', () => {
   const { p, derivados } = modelo();
-  const m = calcularMateriales(p, derivados);
+  const m = calcularMateriales(p, derivados, { verticales: 0 }); // solo lo medido en planta
   assert.ok(m.canos.length > 0 && m.totalCanosM > 5);
   const suma = m.canos.reduce((s, f) => s + f.metros, 0);
   const real = canos(p, derivados).flatMap((k) => k.tramos).reduce((s, t) => s + t.reduce((a, q, i) => (i ? a + Math.hypot(q.x - t[i - 1].x, q.y - t[i - 1].y) : 0), 0), 0) / 100;
@@ -75,4 +75,14 @@ test('la puerta corrediza se dibuja distinta de la común (sin arco de giro)', (
   assert.ok(comun.some((q) => q.t === 'arc'));
   assert.ok(!corr.some((q) => q.t === 'arc'));
   assert.ok(corr.length >= 7);
+});
+
+test('la tierra nunca sale en 1,5 mm², ni en cable ni en punteras', async () => {
+  const { ejemploCasa } = await import('../js/ejemplo-casa.js');
+  const m = calcularMateriales(ejemploCasa());
+  const fila = (s) => m.cables.find((f) => f.seccion === s);
+  assert.equal(fila('1,5').metrosTierra, 0);
+  assert.ok(fila('2,5').metrosTierra > 0);
+  const cant = (clave) => m.accesorios.find((a) => a.clave === clave).cantidad;
+  assert.equal(cant('puntera:1,5'), 2 * ejemploCasa().circuitos.filter((c) => /1,5/.test(c.cables || '') || c.tipo === 'IUG').length);
 });

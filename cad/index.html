@@ -95,7 +95,7 @@
     <div class="lista">
       <button class="btn" data-acc="cuadro">📊 Cuadro de cargas</button>
       <button class="btn" data-acc="circuitos">🔌 Circuitos</button>
-      <button class="btn" data-acc="materiales">🧰 Materiales (caños, cables)</button>
+      <button class="btn" data-acc="materiales">🧰 Materiales y presupuesto</button>
       <button class="btn" data-acc="ajustes">⚙️ Ajustes (protecciones, grilla)</button>
       <button class="btn" data-acc="pdf">📄 Exportar PDF a escala</button>
       <button class="btn" data-acc="sed">🔌 Ver en tablero (SED)</button>
@@ -135,7 +135,7 @@
   </div></dialog>
 
   <dialog id="dlgMateriales" class="ancho"><div class="dlg">
-    <h2>Materiales (aproximado)</h2>
+    <h2>Materiales y presupuesto (aproximado)</h2>
     <div id="materialesHtml"></div>
     <input type="file" id="filePrecios" accept=".csv,text/csv" hidden>
     <form method="dialog" class="acciones"><button class="btn" id="btnMatCsv" type="button">⬇ Descargar CSV</button><button class="btn cerrar">Cerrar</button></form>
@@ -250,7 +250,7 @@
   <dialog id="dlgAcerca"><div class="dlg">
     <h2>Acerca de CAD Eléctrico y SED</h2>
     <p>CAD de instalación eléctrica domiciliaria, simulador de tablero (SED) y esquema de tablero (EDT), para aprender y enseñar.</p>
-    <p><b>Versión 1.4.19</b></p>
+    <p><b>Versión 1.4.24</b></p>
     <p><b>Autor y desarrollo:</b><br>Héctor O. Allo<br>Técnico Mecánico Electricista<br>Docente de EEST N.º 3, EEST N.º 5 y EMFP N.º 5</p>
     <p class="ayuda">Herramienta de aprendizaje: no reemplaza el proyecto de un instalador matriculado. Símbolos y valores basados en AEA 90364 e IRAM 2010, aproximados.</p>
     <form method="dialog"><button class="btn cerrar">Cerrar</button></form>
@@ -266,7 +266,7 @@
       <li><b>Archivos:</b> <kbd>Ctrl+S</kbd> guarda, <kbd>Ctrl+Mayús+S</kbd> «Guardar como…» (elegís la extensión, por defecto <b>.hec</b>), <kbd>Ctrl+O</kbd> abre y <kbd>Ctrl+N</kbd> es proyecto nuevo.</li>
       <li><b>Puertas:</b> con la herramienta Puerta elegí «Común» o «Corrediza»; también se cambia tocando una puerta ya colocada.</li>
       <li><b>Caños:</b> tocá un caño y arrastrá el punto del medio para curvarlo («Enderezar caño» lo deshace). Si confirmás un dato sugerido, queda escrito en el plano.</li>
-      <li><b>Materiales:</b> Instalación ▸ Materiales calcula caños, cables y piezas con las distancias del plano (también sale en el PDF y en CSV).</li>
+      <li><b>Materiales y presupuesto:</b> Instalación ▸ Materiales y presupuesto calcula caños, cables y piezas con las distancias del plano, y arma el presupuesto con mano de obra.</li>
       <li><b>Luces y llaves:</b> el <b>aplique de pared</b> se agrega como cualquier punto eléctrico (circuito de iluminación). Cada llave y las luces que enciende llevan el mismo número chico (en las combinaciones, el mismo en las dos llaves). Se calcula solo; para cambiarlo, tocá la llave o la luz y escribí otro en «N.º» (vacío vuelve al automático). Si escribís el número en una luz, solo la enciende la llave con ese mismo número, aunque esté en otra habitación.</li>
       <li><b>Textos:</b> se leen siempre en horizontal; en Ver ▸ «Textos horizontales» se puede volver a que sigan la línea.</li>
       <li><b>Ambientes:</b> al cerrar un recinto aparece «¿Qué pieza es?». Tocá un ambiente con «Elegir» para cambiarlo.</li>

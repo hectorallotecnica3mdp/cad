@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { canosConectores } from '../js/plano.js';
+import { calcularMateriales } from '../js/materiales.js';
 import assert from 'node:assert/strict';
 import { ejemploCasa } from '../js/ejemplo-casa.js';
 import { cuadroDeCargas } from '../js/loads.js';
@@ -197,4 +199,20 @@ test('3D: la caja del aplique de pared es de 5 × 5 cm', () => {
   const largo = (k) => Math.max(...v.map((a) => a[k])) - Math.min(...v.map((a) => a[k]));
   assert.ok(Math.abs(largo(2) - 5) < 0.01);
   assert.ok(Math.abs(Math.max(largo(0), largo(1)) - 5) < 0.01);
+});
+
+test('materiales: suma subidas y bajadas según la altura de cada boca y del tablero', () => {
+  const p = {
+    config: { altura3d: 260 }, muros: [], tablero: { x: 0, y: 0 }, seccionales: [],
+    circuitos: [{ id: 't', tipo: 'TUG', nombre: 'TUG 1' }],
+    puntos: [{ id: 'a', tipo: 'toma1', x: 100, y: 0, circuito: 't' }, { id: 'b', tipo: 'toma1', x: 400, y: 0, circuito: 't' }],
+    canerias: [],
+  };
+  const sin = calcularMateriales(p, [], { verticales: 0 });
+  const con = calcularMateriales(p, []);
+  // tomas a 30 cm con el caño a 40 (10 cm por cada punta en una toma) y salida del tablero de 130 a 40 (90 cm)
+  const puntas = canosConectores(p, []).flatMap((g) => g.tramos.flatMap((tr) => [tr[0], tr[tr.length - 1]])).filter((w) => w.punto).length;
+  assert.ok(puntas >= 2);
+  assert.ok(Math.abs(con.verticales - (puntas * 10 + 90) / 100) < 1e-9);
+  assert.ok(Math.abs(con.porCircuito[0].metros - sin.porCircuito[0].metros - con.verticales) < 1e-9);
 });

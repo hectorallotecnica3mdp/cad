@@ -136,7 +136,8 @@ export function generarEDT(p, { fit = false } = {}) {
     prims.push({ t: 'dot', cx: xPat, cy: y, r: 6, c: G });
   };
   ln(xPat, yPe - 18, xPat, yCirc(0) + 18, 7, G);
-  t(xPat + 12, yPe - 14, 'Barra de PAT', 14, 700, 'start');
+  t(xPat + 12, yPe - 30, 'Barra de PAT', 14, 700, 'start');
+  t(xPat + 12, yPe - 14, 'PE mín. 2,5 mm²', 12, 400, 'start');
   // Puesta a tierra hacia afuera, hasta la jabalina
   ln(xPat, yTP, -90, yTP, 3, G); ln(-90, yTP, -90, 880, 3, G);
   patJabalina(-90, 880);

@@ -100,20 +100,88 @@ const PUNTO = {
   cocina: ['Módulo tomacorriente 20 A (cocina)', 'TC-20'],
 };
 
+// Listas sin códigos (ElectroMateriales y similares): se busca por el nombre, en el orden dado.
+const seccionEn = (s) => new RegExp(`(^|[^\\d,])${s}\\s*mm`);
+function porNombre(items, clave) {
+  const [tipo, dato = ''] = clave.split(/:(.*)/s);
+  let pruebas = [];
+  if (tipo === 'cable' || tipo === 'tierra') {
+    const colores = tipo === 'tierra' ? [/ver|amar/] : [/marr/, /celeste/, /rojo|negro/];
+    const secciones = tipo === 'tierra' && dato === '1,5' ? ['1,5', '2,5'] : [dato];
+    pruebas = secciones.flatMap((s) => colores.map((color) => (n) => /^cable/.test(n) && color.test(n) && seccionEn(s).test(n)));
+  } else if (tipo === 'cano') {
+    const corr = /^C(?:L|SP)(\d+)/i.exec(dato), rig = /^R(?:SP|S|L)(\d+)/i.exec(dato);
+    if (corr) {
+      const d = Number(corr[1]) <= 22 ? /7\/8|3\/4|2[02]\b/ : new RegExp(`\\b${corr[1]}\\b`);
+      pruebas = [(n) => /^cano corrugado/.test(n) && d.test(n)];
+    } else if (rig) {
+      const d = Number(rig[1]) <= 20 ? '20' : rig[1];
+      pruebas = [(n) => /^cano (rsp|rs|rl|rigido)/.test(n) && new RegExp(`(^|\\D)${d}(\\D|$)`).test(n)];
+    }
+  } else if (tipo === 'tablero') {
+    const a = (/(\d+) A/.exec(dato) || [])[1];
+    if (!a || / 4P /.test(dato)) return null;
+    pruebas = /diferencial/i.test(dato)
+      ? [(n) => new RegExp(`(^id|diferencial).*2\\s*x\\s*${a}\\s*a\\b`).test(n)]
+      : [(n) => new RegExp(`^itm 2\\s*x\\s*${a}\\s*a c\\b`).test(n), (n) => new RegExp(`^termomagnetica (bipolar )?2\\s*x\\s*${a}\\s*a\\b`).test(n)];
+  } else if (tipo === 'acc') {
+    const [que, valor] = dato.split(':');
+    if (que === 'tablero') {
+      // el más chico de la lista que alcance ("p/24", "24 bocas" o "12 mod")
+      const cap = (x) => Number((/(?:p\/\s*(\d+)|(\d+)\s*(?:bocas|mod))/.exec(sinAcentos(x.nombre)) || []).slice(1).find(Boolean) || 0);
+      return items.filter((x) => /tablero/.test(sinAcentos(x.nombre)) && cap(x) >= Number(valor)).sort((a, b) => cap(a) - cap(b))[0] || null;
+    }
+    pruebas = que === 'wago'
+      ? [(n) => new RegExp(`^conector(es)?( rapidos?)?( tipo)?( wago)? ${valor} (vias?|polos?)`).test(n),
+        (n) => new RegExp(`wago.*\\b${valor} ?(vias?|polos?|p)\\b`).test(n)]
+      : que === 'puntera'
+      ? [(n) => /^puntera/.test(n) && new RegExp(`(^|[^\\d,])${valor}\\s*mm`).test(n)]
+      : ({
+        dps: [/^dps\b/, /protector de sobretension/],
+        bornera: [/^bornera/, /^bornes? (pat|de tierra)/],
+        jabalina: [/^jabalina.*1,5/],
+        morceto: [/^(morceto|toma ?cable)/],
+        inspeccion: [/^caja (de )?insp/],
+        cinta: [/^cinta ais/],
+        conector: [/^conector(es)? (pvc )?.*20/, /^conector.*union.*20/],
+        portalampara: [/^porta ?lamparas/],
+        pilar: [/^pilar/],
+        medidor: [/^caja (de )?medidor/],
+      }[que] || []).map((re) => (n) => re.test(n));
+  } else {
+    pruebas = ({
+      'caja:oct': [/^caja octo/],
+      'caja:rect': [/^caja (pvc )?5\s*x\s*10/, /^caja rectangular/],
+      'punto:interruptor': [/^modulo (1p\b|interruptor simple)/, /^tecla un punto/],
+      'punto:combinacion': [/^modulo comb/, /^tecla combinada/],
+      'punto:toma1': [/^modulo toma$/, /^toma ?corriente simple/],
+      'punto:toma2': [/^modulo toma doble/, /^toma ?corriente doble/],
+      'marco:1': [/^bastidor$/],
+      'marco:2': [/^bastidor$/],
+      'tapa:1': [/^tapa blanca 5\s*x\s*10/],
+    }[clave] || []).map((re) => (n) => re.test(n));
+  }
+  for (const prueba of pruebas) {
+    const i = items.find((x) => prueba(sinAcentos(x.nombre)));
+    if (i) return i;
+  }
+  return null;
+}
+
 /** Renglones a presupuestar. `codigo` es la sugerencia; `revisar` marca las equivalencias que conviene mirar. */
 export function renglonesDelComputo(m, p) {
   const r = [];
   for (const f of m.canos) {
-    const corr = /^C(L|SP)(\d+)/i.exec(f.tipo), rs = /^R[SL](\d+)/i.exec(f.tipo);
+    const corr = /^C(L|SP)(\d+)/i.exec(f.tipo), rs = /^R[SL](\d+)/i.exec(f.tipo), rsp = /^RSP(\d+)/i.exec(f.tipo);
     const codigo = corr ? `CH-${corr[2]}` : rs && Number(rs[1]) <= 20 ? 'CPVC-20' : '';
-    r.push({ clave: `cano:${f.tipo}`, concepto: `Caño ${f.tipo}`, metros: f.metrosConDesperdicio, codigo, revisar: !!rs && !!codigo });
+    r.push({ clave: `cano:${f.tipo}`, concepto: `Caño ${f.tipo}`, metros: f.metrosConDesperdicio, codigo, revisar: !!rs && !!codigo, revisarNombre: (!!rs || !!rsp) && Number((rs || rsp)[1]) !== 20 && Number((rs || rsp)[1]) !== 22 || !!corr });
   }
   const k = 1 + m.parametros.desperdicio / 100;
   for (const f of m.cables) {
     const tierra = (f.metrosTierra || 0) * k, vivos = f.metrosConDesperdicio - tierra;
     const n = CABLE[f.seccion];
     if (vivos > 0.001) r.push({ clave: `cable:${f.seccion}`, concepto: `Cable ${f.seccion} mm² (fase y neutro)`, metros: vivos, codigo: n ? `CB-${n}` : '' });
-    if (tierra > 0.001) r.push({ clave: `tierra:${f.seccion}`, concepto: `Cable de tierra ${f.seccion} mm²`, metros: tierra, codigo: n ? `PT-${n === '15' ? '25' : n}` : '', revisar: n === '15' });
+    if (tierra > 0.001) r.push({ clave: `tierra:${f.seccion}`, concepto: `Cable de tierra ${f.seccion} mm²`, metros: tierra, codigo: n ? `PT-${n === '15' ? '25' : n}` : '', revisar: n === '15', seccion: f.seccion });
   }
   const cuenta = new Map();
   for (const q of p.puntos) cuenta.set(q.tipo, (cuenta.get(q.tipo) || 0) + 1);
@@ -126,6 +194,8 @@ export function renglonesDelComputo(m, p) {
   const marcos1 = ['interruptor', 'combinacion', 'toma1', 'aire', 'cocina'].reduce((s, t) => s + (cuenta.get(t) || 0), 0);
   if (marcos1) r.push({ clave: 'marco:1', concepto: 'Marco de 1 módulo', cantidad: marcos1, codigo: 'MR-1' });
   if (cuenta.get('toma2')) r.push({ clave: 'marco:2', concepto: 'Marco de 2 módulos', cantidad: cuenta.get('toma2'), codigo: 'MR-2' });
+  // la tapa va aparte solo en las listas que la venden así (bastidor + módulo + tapa)
+  if (marcos1 || cuenta.get('toma2')) r.push({ clave: 'tapa:1', concepto: 'Tapa 5×10', cantidad: marcos1 + (cuenta.get('toma2') || 0), codigo: '', soloSiHay: true });
   for (const f of m.piezas) {
     if (f.grupo !== 'Tablero') continue;
     const a = Number((/(\d+) A/.exec(f.item) || [])[1]), cuatro = / 4P /.test(f.item);
@@ -133,13 +203,21 @@ export function renglonesDelComputo(m, p) {
     if (/diferencial/i.test(f.item)) codigo = a === 25 && !cuatro ? 'DD-225' : a === 40 ? (cuatro ? 'DD-440' : 'DD-240') : '';
     r.push({ clave: `tablero:${f.item}`, concepto: f.item, cantidad: f.cantidad, codigo });
   }
+  for (const a of m.accesorios) {
+    if (!(a.cantidad > 0)) continue;
+    const [tipo, dato] = a.clave.split(':');
+    const codigo = tipo === 'tablero' ? { 8: 'TB-8S', 12: 'TB-12', 24: 'TB-24' }[dato] || ''
+      : { jabalina: 'JB-15', cinta: 'CIN-20', dps: cu4(m) ? '' : 'DPS-2P', conector: 'CJ-U20', portalampara: 'PL-E27' }[tipo] || '';
+    r.push({ clave: `acc:${a.clave}`, concepto: a.item, cantidad: a.cantidad, codigo, revisarNombre: tipo === 'dps' && cu4(m) });
+  }
   return r;
 }
+const cu4 = (m) => m.accesorios.some((a) => a.clave === 'dps' && / 4 polos/.test(a.item));
 
 /** Cuánto hay que comprar de un artículo para cubrir un renglón; null si las unidades no son compatibles. */
 export function cantidadPara(renglon, item) {
   if (renglon.metros === undefined) return renglon.cantidad;
-  const tramo = /x\s*(\d+(?:[.,]\d+)?)\s*m\b/i.exec(item.nombre);
+  const tramo = /x\s*(\d+(?:[.,]\d+)?)\s*(?:m|mts?|metros?)\b/i.exec(item.nombre);
   if (tramo) return Math.ceil(renglon.metros / Number(tramo[1].replace(',', '.')) - 1e-9);
   return /^(m|mts?|metros?)\.?$/i.test(item.unidad) ? Math.ceil(renglon.metros - 1e-9) : null;
 }
@@ -148,12 +226,14 @@ export function cantidadPara(renglon, item) {
 export function armarPresupuesto(renglones, items, elegidos = {}, extras = []) {
   const porId = new Map(items.map((i) => [i.id, i]));
   const porCodigo = new Map(items.filter((i) => i.codigo).map((i) => [i.codigo.toUpperCase(), i]));
-  const filas = renglones.map((r) => {
+  const hallar = (r) => porCodigo.get(r.codigo) || items.find((i) => i.para === r.clave) || porNombre(items, r.clave);
+  const filas = renglones.filter((r) => !r.soloSiHay || hallar(r)).map((r) => {
     const manual = Object.prototype.hasOwnProperty.call(elegidos, r.clave);
-    const item = manual ? porId.get(elegidos[r.clave]) : porCodigo.get(r.codigo) || items.find((i) => i.para === r.clave);
+    const item = manual ? porId.get(elegidos[r.clave]) : hallar(r);
     const cantidad = item ? cantidadPara(r, item) : null;
     const ok = cantidad !== null;
-    return { ...r, item: ok ? item : null, revisar: !!r.revisar && ok && !manual && item.codigo === r.codigo, cantidadCompra: cantidad, subtotal: ok ? cantidad * item.precio : 0, excluido: manual && elegidos[r.clave] === '' };
+    return { ...r, item: ok ? item : null, sinLargo: item && !ok ? item : null, revisar: ok && !manual && !item.para && (r.codigo && item.codigo === r.codigo ? !!r.revisar
+      : !!r.revisarNombre || (r.clave === 'tierra:1,5' && !seccionEn('1,5').test(sinAcentos(item.nombre)))), cantidadCompra: cantidad, subtotal: ok ? cantidad * item.precio : 0, excluido: manual && elegidos[r.clave] === '' };
   });
   const otros = extras.map((x, indice) => {
     const item = porId.get(x.id);
@@ -170,14 +250,15 @@ export function htmlPresupuesto(b, items, editable = true) {
   const opciones = (sel) => items.map((i) => `<option value="${esc(i.id)}"${sel === i.id ? ' selected' : ''}>${esc(i.nombre)}</option>`).join('');
   const celda = (f) => (editable
     ? `<select data-pres="${esc(f.clave)}" style="width:100%;max-width:300px"><option value="">— sin artículo —</option>${opciones(f.item && f.item.id)}</select>`
-    : f.item ? esc(f.item.nombre) : '—') + (f.revisar ? '<br><small>⚠ equivalente, revisar</small>' : '');
+    : f.item ? esc(f.item.nombre) : '—') + (f.revisar ? '<br><small>⚠ equivalente, revisar</small>' : '')
+    + (f.sinLargo ? `<br><small>⚠ «${esc(f.sinLargo.nombre)}» no dice cuántos metros trae. Tocá «Cargar» y completá el largo.</small>` : '');
   const compra = (f) => (f.item ? `${comprar(f)}<br><small>a ${pesos(f.item.precio)}</small>` : '');
-  const filas = b.filas.map((f) => `<tr><td>${esc(f.concepto)}<br><small>hace falta ${necesario(f)}</small></td><td>${celda(f)}</td><td>${compra(f)}</td><td style="white-space:nowrap">${f.item ? pesos(f.subtotal) : f.excluido ? 'no incluido' : '<b>sin precio</b>' + (editable ? `<br><button type="button" class="btn" data-pres-falta="${esc(f.clave)}">➕ Cargar</button>` : '')}</td></tr>`);
+  const filas = b.filas.map((f) => `<tr><td>${esc(f.concepto)}<br><small>hace falta ${necesario(f)}</small></td><td>${celda(f)}</td><td>${compra(f)}</td><td style="white-space:nowrap">${f.item ? pesos(f.subtotal) : f.excluido ? 'no incluido' : '<b>sin precio</b>' + (editable ? `<br><button type="button" class="btn" data-pres-falta="${esc(f.clave)}">➕ Cargar</button> <button type="button" class="btn" data-pres-web="${esc(f.concepto)}" title="Buscar precio en internet" aria-label="Buscar precio en internet">🔎</button>` : '')}</td></tr>`);
   const otros = b.otros.map((f) => `<tr><td>Agregado a mano</td><td>${esc(f.item.nombre)}${editable ? ` <button type="button" class="btn" data-pres-quitar="${f.indice}">✕</button>` : ''}</td><td>${compra(f)}</td><td style="white-space:nowrap">${pesos(f.subtotal)}</td></tr>`);
   return `<table class="cc"><thead><tr><th>Del plano</th><th>Artículo de la lista</th><th>Comprar</th><th>Subtotal</th></tr></thead><tbody>${filas.join('')}${otros.join('')}
     <tr><td colspan="3"><b>Total materiales</b></td><td style="white-space:nowrap"><b>${pesos(b.total)}</b></td></tr></tbody></table>
     ${b.sinPrecio ? `<p class="ayuda"><b>Atención:</b> ${b.sinPrecio} renglón(es) sin precio; el total no los incluye.</p>` : ''}
-    <p class="ayuda">El total no incluye gabinete del tablero, protector de sobretensiones, puesta a tierra, luminarias ni accesorios de fijación, salvo que los agregues. No incluye mano de obra.</p>`;
+    <p class="ayuda">Las cantidades de tablero, puesta a tierra y accesorios son estimadas: revisalas arriba. No incluye luminarias, elementos de fijación ni mano de obra.</p>`;
 }
 
 export function csvPresupuesto(b) {
@@ -190,3 +271,6 @@ export function csvPresupuesto(b) {
   filas.push(['Total materiales', '', '', '', '', '', n(b.total)]);
   return filas.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }
+
+/** Dirección de una búsqueda del precio de un material en el navegador (no consulta nada por sí sola). */
+export const urlBusquedaPrecio = (nombre) => `https://www.google.com/search?q=${encodeURIComponent(`precio ${String(nombre).trim()} argentina`)}`;

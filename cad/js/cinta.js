@@ -17,7 +17,7 @@ const CAPAS = [['muros', 'Muros'], ['cotas', 'Cotas'], ['ambientes', 'Ambientes'
 const MENUS = [
   { id: 'archivo', texto: 'Archivo', botones: [['nuevo', 'Nuevo', 'svg:nuevo'], ['abrir', 'Abrir', 'svg:abrir'], ['guardar', 'Guardar', 'svg:guardar'], ['guardarComo', 'Guardar como…', 'svg:guardarComo'], ['pdf', 'Imprimir / PDF', 'svg:imprimir'], ['dxf', 'Exportar DXF', '📐'], ['modelo3d', 'Exportar 3D (SketchUp)', '🧊'], ['ejemplo', 'Ejemplo', '🏠']] },
   { id: 'dibujo', texto: 'Dibujo', herramientas: [['sel', 'Elegir', '👆'], ['muro', 'Muro', '🧱'], ['puerta', 'Puerta', '🚪'], ['ventana', 'Ventana', '🪟'], ['elec', 'Eléctrico', '💡'], ['mueble', 'Mueble', '🛋️'], ['cota', 'Cota', '📏'], ['borrar', 'Borrar', '🗑️']] },
-  { id: 'instalacion', texto: 'Instalación', botones: [['circuitos', 'Circuitos', '🔌'], ['cuadro', 'Cuadro de cargas', '📊'], ['materiales', 'Materiales', '🧰'], ['sed', 'Ver en SED', '⚡'], ['edt', 'Ver en EDT', '🗂']] },
+  { id: 'instalacion', texto: 'Instalación', botones: [['circuitos', 'Circuitos', '🔌'], ['cuadro', 'Cuadro de cargas', '📊'], ['materiales', 'Materiales y presupuesto', '🧰'], ['sed', 'Ver en SED', '⚡'], ['edt', 'Ver en EDT', '🗂']] },
   { id: 'capas', texto: 'Capas', capas: true },
   { id: 'ver', texto: 'Ver', ver: true },
   { id: 'ayuda', texto: 'Ayuda', botones: [['manual', 'Manual de uso', '📖'], ['ayuda', 'Ayuda y atajos', '❓'], ['ajustes', 'Ajustes', '⚙️'], ['instalar', 'Instalar app', '📲'], ['sugerencia', 'Enviar sugerencia', '✉️'], ['acerca', 'Acerca de', 'ℹ️']] },

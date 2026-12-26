@@ -172,6 +172,11 @@ export function buildStateFromCad(descriptor) {
   const devices = tri ? triBase.devices : mono.devices.filter((d) => BASE_IDS.has(d.id)).map((d) => ({ ...d }));
   const wires = tri ? triBase.wires : mono.wires.filter((w) => BASE_IDS.has(w.from.split(":")[0]) && BASE_IDS.has(w.to.split(":")[0])).map((w) => ({ ...w }));
   const breakerX0 = tri ? TRI.breakerX0 : BREAKER_X0;
+  // los dos de cabecera y el diferencial muestran los valores del plano
+  for (const d of devices) {
+    if ((d.id === "main" || d.id === "principal") && Number(descriptor.general) > 0) d.amps = Number(descriptor.general);
+    if (d.id === "differential" && Number(descriptor.diferencial) > 0) d.amps = Number(descriptor.diferencial);
+  }
   let wireId = 1000;
   const wire = (from, to, circuitId, kind, via = []) => {
     wires.push({ id: `wire-${wireId++}`, from, to, circuitId, kind, via, curved: via.length > 0 });
